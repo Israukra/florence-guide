@@ -1,0 +1,1605 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Флоренция" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Маршрут по Флоренции · Старт: пл. Синьории (17–20.01.2027)</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+    html, body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #f5f7fa;
+      color: #171b1f;
+    }
+    #map {
+      height: 600px;
+      width: 100%;
+      z-index: 1;
+      border-radius: 14px;
+    }
+    @media (max-width: 1023px) {
+      #map {
+        height: 420px;
+      }
+    }
+    .pin-marker {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 9999px;
+      font-weight: 700;
+      font-size: 11px;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.28);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .pin-marker:hover,
+    .pin-marker.pin-active {
+      transform: scale(1.25);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.38);
+      z-index: 1000 !important;
+    }
+    .leaflet-popup-content-wrapper {
+      border-radius: 12px;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.16);
+      padding: 0;
+    }
+    .leaflet-popup-content {
+      margin: 12px 14px;
+      min-width: 240px;
+      max-width: 295px;
+    }
+    .stop-card.active {
+      outline: 2px solid #1e293b;
+      background-color: #f8fafc;
+    }
+    .scrollbar-thin::-webkit-scrollbar {
+      width: 6px;
+    }
+    .scrollbar-thin::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 999px;
+    }
+    .tab-btn {
+      white-space: nowrap;
+    }
+    .stop-card.is-visited {
+      opacity: 0.72;
+      background-color: #f8fafc;
+    }
+    .stop-card.is-visited .stop-title-text {
+      text-decoration: line-through;
+    }
+    .gps-dot-wrap {
+      position: relative;
+      width: 18px;
+      height: 18px;
+    }
+    .gps-dot-core {
+      position: absolute;
+      inset: 2px;
+      border-radius: 9999px;
+      background: #2563eb;
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(37, 99, 235, 0.55);
+    }
+    .gps-dot-pulse {
+      position: absolute;
+      inset: -6px;
+      border-radius: 9999px;
+      background: rgba(37, 99, 235, 0.30);
+      animation: gpsPulse 1.8s ease-out infinite;
+    }
+    @keyframes gpsPulse {
+      0%   { transform: scale(0.5); opacity: 0.9; }
+      100% { transform: scale(1.7); opacity: 0; }
+    }
+  </style>
+</head>
+<body class="min-h-screen">
+  <div class="max-w-7xl mx-auto px-3 sm:px-5 py-4 space-y-4">
+    <!-- Header -->
+    <header class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <div>
+          <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+            Маршрут по Флоренции · 17–20 января 2027
+          </h1>
+          <p class="text-xs sm:text-sm text-slate-600 mt-1">
+            Все дни начинаются и заканчиваются у вашего жилья на <strong>площади Синьории</strong> · Не больше <strong>1 тяжёлого музея в день</strong> (Питти переведён во внешний осмотр, чтобы не устать).
+          </p>
+        </div>
+        <!-- Exact priority colors from Google Sheet column C -->
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border" style="background:#FF8699;color:#660023;border-color:#c4455d;">
+            <span class="w-2 h-2 rounded-full" style="background:#660023;"></span>
+            Обязательно (5)
+          </span>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border" style="background:#FFB683;color:#4E2500;border-color:#c9783f;">
+            <span class="w-2 h-2 rounded-full" style="background:#4E2500;"></span>
+            Высокий (13)
+          </span>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border" style="background:#ECD94E;color:#373100;border-color:#b8a528;">
+            <span class="w-2 h-2 rounded-full" style="background:#373100;"></span>
+            Средний (12)
+          </span>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-900 text-white">
+            🏠 Жильё (пл. Синьории)
+          </span>
+          <span id="netBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
+            ● Онлайн
+          </span>
+          <span id="visitedProgress" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200">
+            ✓ 0/31
+          </span>
+          <button id="installPwaBtn" type="button" class="hidden px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 transition">
+            Установить приложение
+          </button>
+        </div>
+      </div>
+
+      <!-- Crowd, balance & home-base banner -->
+      <div class="mt-3 flex flex-wrap gap-2 text-xs">
+        <div class="bg-sky-50 text-sky-900 border border-sky-200 rounded-lg px-3 py-1.5">
+          <strong>Вс, 17.01 (09:00):</strong> 0 тяжёлых музеев — лёгкий круг по северу и западу от отеля.
+        </div>
+        <div class="bg-teal-50 text-teal-900 border border-teal-200 rounded-lg px-3 py-1.5">
+          <strong>Пн, 18.01 (Выезд):</strong> 17 мин пешком от пл. Синьории до вокзала SMN (госмузеи в пн закрыты).
+        </div>
+        <div class="bg-rose-50 text-rose-900 border border-rose-200 rounded-lg px-3 py-1.5">
+          <strong>Вт, 19.01 (08:25):</strong> <strong>1 тяжёлый музей</strong> — Уффици в 1 мин от дома (<strong>3,5 ч</strong>), обед в отеле, затем Понте Веккьо и закат.
+        </div>
+        <div class="bg-purple-50 text-purple-900 border border-purple-200 rounded-lg px-3 py-1.5">
+          <strong>Ср, 20.01 (09:00):</strong> Барджелло (<strong>2 ч</strong>, спокойный) + десерт <em>Vivoli</em> + базилика Санта-Кроче (<strong>1,5 ч</strong>).
+        </div>
+      </div>
+    </header>
+
+    <!-- Controls Toolbar -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-3 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
+      <!-- Day Tabs -->
+      <div class="flex items-center gap-1.5 overflow-x-auto pb-1 xl:pb-0" id="dayTabs">
+        <button data-day="all" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white transition">Все дни (17–20.01)</button>
+        <button data-day="1" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">Д1 · Вс 17.01</button>
+        <button data-day="2" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">Д2 · Пн 18.01 (Выезд)</button>
+        <button data-day="3" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">Д3 · Вт 19.01</button>
+        <button data-day="4" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">Д4 · Ср 20.01</button>
+      </div>
+
+      <!-- Priority & Utility Filters -->
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border cursor-pointer select-none font-medium" style="background:#fff1f3;border-color:#FF8699;color:#660023;">
+          <input type="checkbox" id="toggleMandatory" checked class="accent-[#660023]" />
+          Обязательно
+        </label>
+        <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border cursor-pointer select-none font-medium" style="background:#fff4ec;border-color:#FFB683;color:#4E2500;">
+          <input type="checkbox" id="toggleHigh" checked class="accent-[#4E2500]" />
+          Высокий
+        </label>
+        <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border cursor-pointer select-none font-medium" style="background:#fefce8;border-color:#ECD94E;color:#373100;">
+          <input type="checkbox" id="toggleMedium" checked class="accent-[#716400]" />
+          Средний
+        </label>
+        <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-900 cursor-pointer select-none font-medium">
+          <input type="checkbox" id="toggleMuseumsOnly" class="accent-indigo-700" />
+          Только музеи
+        </label>
+        <button id="toggleBasemap" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 font-medium transition">
+          Слой: Улицы
+        </button>
+        <button id="gpsBtn" type="button" class="px-2.5 py-1.5 rounded-lg border border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100 font-semibold transition">
+          📍 GPS: Выкл
+        </button>
+        <label class="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 cursor-pointer select-none font-medium">
+          <input type="checkbox" id="gpsFollow" checked class="accent-blue-600" />
+          Следить
+        </label>
+        <button id="gpsDemoBtn" type="button" class="px-2.5 py-1.5 rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 font-medium transition" title="Пробная прогулка по маршруту без реального GPS">
+          ▶ Тест GPS
+        </button>
+        <button id="gpsAutoBtn" type="button" class="px-2.5 py-1.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 font-medium transition" title="Автовключение аудиолекции при подходе к точке ближе 45 м">
+          🎧 Автогид: Выкл
+        </button>
+        <button id="gpsClearBtn" type="button" class="hidden px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-600 hover:bg-slate-50 font-medium transition" title="Очистить пройденный трек">
+          Сброс трека
+        </button>
+        <button id="openFirstGuideBtn" type="button" class="px-2.5 py-1.5 rounded-lg border border-slate-900 bg-slate-900 text-white hover:bg-slate-800 font-semibold transition">
+          📖 Открыть гид
+        </button>
+        <button id="fitBtn" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 font-medium transition">
+          Показать всё
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Split View -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      <!-- Map Panel -->
+      <section class="lg:col-span-7 xl:col-span-8 bg-white rounded-2xl border border-slate-200 shadow-sm p-3 space-y-2.5">
+        <div id="map"></div>
+        <!-- Live GPS status bar -->
+        <div id="gpsBar" class="hidden rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-900 flex flex-wrap items-center justify-between gap-2">
+          <div id="gpsStatusText" class="font-medium">GPS не активен</div>
+          <div id="gpsNearestText" class="text-blue-800"></div>
+        </div>
+        <!-- Route line color legend + quick metrics -->
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 px-1">
+          <div class="flex flex-wrap items-center gap-3">
+            <span class="inline-flex items-center gap-1.5"><span class="w-4 h-1 rounded-full bg-[#2563eb]"></span>Д1 · 6,0 км</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-4 h-1 rounded-full bg-[#0f766e]"></span>Д2 · 1,3 км до SMN</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-4 h-1 rounded-full bg-[#be123c]"></span>Д3 · 4,7 км</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-4 h-1 rounded-full bg-[#7c3aed]"></span>Д4 · 3,7 км</span>
+          </div>
+          <div id="statsBar" class="font-medium text-slate-700"></div>
+        </div>
+      </section>
+
+      <!-- Itinerary List Panel -->
+      <aside class="lg:col-span-5 xl:col-span-4 bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col max-h-[660px]">
+        <div class="p-3.5 border-b border-slate-200 flex items-center justify-between gap-2">
+          <div>
+            <h2 id="listTitle" class="font-bold text-slate-900 text-sm">Маршруты от пл. Синьории</h2>
+            <p id="listSubtitle" class="text-xs text-slate-500">Нажмите на точку, чтобы приблизить карту</p>
+          </div>
+          <span id="visibleCount" class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-xs font-semibold">31</span>
+        </div>
+        <div id="stopsList" class="p-3 space-y-2 overflow-y-auto scrollbar-thin flex-1"></div>
+      </aside>
+    </div>
+
+    <!-- Compact Day Summary Cards -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3" id="daySummaryCards"></section>
+  </div>
+
+  <!-- Rich Guide Modal (History, Interesting Facts & Tips) -->
+  <div id="guideModal" class="hidden fixed inset-0 z-[2000] bg-slate-900/60 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-2xl sm:rounded-2xl rounded-t-2xl shadow-2xl border border-slate-200 max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="p-4 border-b border-slate-200 flex items-start justify-between gap-3">
+        <div class="space-y-1 min-w-0">
+          <div id="gmBadges" class="flex flex-wrap items-center gap-1.5"></div>
+          <h3 id="gmTitle" class="text-base sm:text-lg font-bold text-slate-900 leading-snug"></h3>
+          <div id="gmTime" class="text-xs text-slate-500"></div>
+        </div>
+        <button id="gmCloseBtn" type="button" class="shrink-0 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold flex items-center justify-center transition" aria-label="Закрыть">
+          ✕
+        </button>
+      </div>
+      <div class="p-4 overflow-y-auto scrollbar-thin space-y-4 text-sm text-slate-700">
+        <p id="gmShort" class="text-xs sm:text-sm text-slate-600 leading-relaxed bg-slate-50 rounded-xl p-3 border border-slate-100"></p>
+        <div id="gmAudioWrap" class="hidden rounded-xl bg-slate-900 text-white px-3.5 py-2.5 flex flex-col gap-2">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <button id="gmAudioPlay" type="button" class="w-8 h-8 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold flex items-center justify-center shrink-0 transition" aria-label="Воспроизвести">▶</button>
+              <div class="min-w-0">
+                <div class="text-[11px] font-bold uppercase tracking-wide text-amber-300 truncate">🎧 Аудиогид · Полная лекция</div>
+                <div id="gmAudioStatus" class="text-[11px] text-slate-300 truncate">Готово к воспроизведению</div>
+              </div>
+            </div>
+            <button id="gmAudioSpeed" type="button" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-slate-100 shrink-0 transition">1×</button>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="gmAudioCur" class="text-[10px] font-mono text-slate-300 w-9 text-right">0:00</span>
+            <input id="gmAudioSeek" type="range" min="0" max="100" value="0" step="0.1" class="flex-1 accent-amber-400 cursor-pointer h-1.5" />
+            <span id="gmAudioDur" class="text-[10px] font-mono text-slate-300 w-9">0:00</span>
+          </div>
+          <audio id="gmAudioEl" preload="none"></audio>
+        </div>
+        <div id="gmArchWrap" class="hidden rounded-xl bg-amber-50/70 border border-amber-200 px-3.5 py-2.5">
+          <h4 class="text-[11px] font-bold uppercase tracking-wide text-amber-900 mb-1">🏛 Стиль, материалы и конструкция</h4>
+          <p id="gmArch" class="text-xs leading-relaxed text-slate-800"></p>
+        </div>
+        <div>
+          <h4 class="text-xs font-bold uppercase tracking-wide text-slate-900 mb-1.5">🎙 Лекция экскурсовода · История и обзор</h4>
+          <p id="gmHistory" class="text-xs sm:text-sm leading-relaxed text-slate-700"></p>
+        </div>
+        <div>
+          <h4 class="text-xs font-bold uppercase tracking-wide text-slate-900 mb-1.5">Интересные факты</h4>
+          <ul id="gmFacts" class="space-y-1.5 text-xs sm:text-sm leading-relaxed text-slate-700 list-disc pl-4"></ul>
+        </div>
+        <div id="gmTipBox" class="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900">
+          <strong>Совет:</strong> <span id="gmTip"></span>
+        </div>
+        <div id="gmHours" class="text-xs text-slate-500"></div>
+      </div>
+      <div class="p-3 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
+        <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer select-none">
+          <input type="checkbox" id="gmVisitedToggle" class="accent-emerald-600 w-4 h-4" />
+          Уже посетили
+        </label>
+        <div class="flex items-center gap-2">
+          <a id="gmTicketLink" href="#" target="_blank" rel="noopener noreferrer" class="hidden px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 transition">Билеты →</a>
+          <button id="gmFocusBtn" type="button" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-800 text-xs font-semibold hover:bg-slate-100 transition">На карте</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Exact colors from Google Sheet "Гид по Флоренции" -> Лист1 -> column C (DROPDOWN chips)
+    const PRIORITY_STYLE = {
+      'Обязательно': { bg: '#FF8699', fg: '#660023', border: '#c4455d' },
+      'Высокий':     { bg: '#FFB683', fg: '#4E2500', border: '#c9783f' },
+      'Средний':     { bg: '#ECD94E', fg: '#373100', border: '#b8a528' },
+      'Выезд':       { bg: '#ccfbf1', fg: '#115e59', border: '#0f766e' }
+    };
+
+    const DAY_META = {
+      1: {
+        title: 'День 1 · Вс, 17 января',
+        subtitle: 'От пл. Синьории · 0 тяжёлых музеев, спокойный круг',
+        color: '#2563eb'
+      },
+      2: {
+        title: 'День 2 · Пн, 18 января',
+        subtitle: 'Выезд из города (17 мин пешком до вокзала SMN)',
+        color: '#0f766e'
+      },
+      3: {
+        title: 'День 3 · Вт, 19 января',
+        subtitle: '1 тяжёлый музей: Уффици (3,5 ч) → отдых → закат',
+        color: '#be123c'
+      },
+      4: {
+        title: 'День 4 · Ср, 20 января',
+        subtitle: 'Барджелло (2 ч) + Vivoli + Санта-Кроче (1,5 ч)',
+        color: '#7c3aed'
+      }
+    };
+
+    const AUDIO_TRACKS = {"d1-1":"./audio/d1-1.mp3","d1-10":"./audio/d1-10.mp3","d1-11":"./audio/d1-11.mp3","d1-12":"./audio/d1-12.mp3","d1-13":"./audio/d1-13.mp3","d1-14":"./audio/d1-14.mp3","d1-2":"./audio/d1-2.mp3","d1-3":"./audio/d1-3.mp3","d1-4":"./audio/d1-4.mp3","d1-5":"./audio/d1-5.mp3","d1-6":"./audio/d1-6.mp3","d1-7":"./audio/d1-7.mp3","d1-8":"./audio/d1-8.mp3","d1-9":"./audio/d1-9.mp3","d2-1":"./audio/d2-1.mp3","d3-1":"./audio/d3-1.mp3","d3-2":"./audio/d3-2.mp3","d3-3":"./audio/d3-3.mp3","d3-4":"./audio/d3-4.mp3","d3-5":"./audio/d3-5.mp3","d3-6":"./audio/d3-6.mp3","d4-1":"./audio/d4-1.mp3","d4-10":"./audio/d4-10.mp3","d4-2":"./audio/d4-2.mp3","d4-3":"./audio/d4-3.mp3","d4-4":"./audio/d4-4.mp3","d4-5":"./audio/d4-5.mp3","d4-6":"./audio/d4-6.mp3","d4-7":"./audio/d4-7.mp3","d4-8":"./audio/d4-8.mp3","d4-9":"./audio/d4-9.mp3"};
+    const GUIDE_CONTENT = {"d1-1":{"arch":"Стиль: флорентийское треченто (гражданская готика), интерьеры — маньеризм XVI в. Материалы: тёплый охристо-коричневый песчаник pietra forte (местный карьер Боболи), каррарский мрамор и бронза в скульптуре. Конструкция: рустовка bugnato rustico (грубо тёсанные блоки внизу), консольный обходной пояс машикулей (beccatelli) на аркадах и 94-метровая башня на фундаменте более ранней башни Форабоски.","history":"Добро пожаловать на площадь Синьории — по совместительству ваш временный двор, бесплатный музей под открытым небом и главный политический ринг Флоренции с конца XIII века. Прежде чем щуриться в камеру, встаньте лицом к громадному каменному кубу с зубцами: это Палаццо Веккьо, он же «Старый дворец», заложенный в 1299 году архитектором Арнольфо ди Камбио по заказу Синьории. Городская легенда, кстати, гласит, что площадь имеет такую странную Г-образную форму не ради красоты, а потому что победившие гвельфы в 1268 году срыли дома враждебных гибеллинов (семьи Уберти) и запретили строить на «проклятой земле». Флорентийцы вообще умели совмещать ненависть с градостроительством.\n\nВзгляните на кладку первого яруса: это классическая гражданская готика треченто, сложенная из местного песчаника pietra forte — камня твёрдого, тёплого охристого оттенка и удивительно живучего. Наружная поверхность обработана в технике bugnato rustico (грубая рустовка): блоки намеренно оставлены бугристыми, чтобы дворец выглядел как неприступная крепость. Минимум окон внизу, мощная галерея машикулей (beccatelli) на выступающих каменных кронштейнах сверху — оттуда в случае народного бунта удобно было лить на горячие головы кипящее масло или сбрасывать булыжники. Высокая дипломатия XIV века!\n\nА теперь поднимите взгляд на 94-метровую башню Арнольфо (завершена около 1310 года): видите, она стоит не по центру фасада? Нет, каменщики не злоупотребляли кьянти за завтраком — башню поставили прямо на готовый фундамент старой родовой башни Форабоски, потому что сносить прочный камень дорого, а флорентийская бережливость (назовём её так из вежливости) всегда побеждала симметрию. Инженерный трюк впечатляет: верхняя часть башни с колокольней буквально нависает за линией стены, опираясь на консольные арки галереи.\n\nПосмотрите налево от входа во дворец: стоит громадный белый мраморный фонтан Нептуна (1563–1575, скульптор Бартоломео Амманати, ученик и вечный соперник Микеланджело). Конструкция чаши из полихромного мрамора и бронзовые тритоны вокруг великолепны, но самого бога морей из гигантской глыбы каррарского мрамора горожане тут же окрестили «Иль Бьянконе» — «Белоснежка», и выкрикивали автору бессмертное: «Амманати, Амманати, какой прекрасный мрамор ты испортил!». Чуть правее фонтана ищите в мостовой скромную круглую бронзовую плиту — здесь 23 мая 1498 года повесили и сожгли пламенного монаха Джироламо Савонаролу, который сжёг полгорода «греховных» картин на Костре тщеславия, а потом внезапно оказался в роли главного гостя на следующем костре.\n\nПосмотрите направо от входа в Палаццо Веккьо — перед вами копия «Давида» Микеланджело (оригинал с 1873 года прячут в Галерее Академии от голубей, осадков и селфи-палок) и «Геркулес и Какус» Баччо Бандинелли (1534). Флорентийцы шутили, что Геркулес похож на мешок с дынями — конкуренты в этом городе не щадили никого, даже придворных скульпторов герцога.","facts":["В XIV–XV веках зубцы на корпусе дворца были прямоугольными (знак гвельфов — сторонников папы), а на верхнем ярусе башни — «ласточкиными хвостами» (знак гибеллинов), чтобы каждый сразу понимал расклад власти.","С 1540 года герцог Козимо I Медичи переселился сюда, переименовав дворец в герцогский; а как только переехал в просторный Палаццо Питти, этот тут же разжаловали в «Старый».","Джорджо Вазари в XVI веке полностью перестроил внутренний двор, заменив суровые средневековые столбы на богато расписанные колонны со стукко и золочением, а Салу Пятисот поднял на 7 метров с хитрой системой деревянных ферм.","За углом дворца (со стороны via della Ninna) есть бесплатный питьевой фонтанчик Fontanello — наливаете обычную или газированную воду. Экономия за поездку окупает минимум два эспрессо."],"tip":"Выходите из отеля до 09:15 — пока туристические автобусы ещё доедают круассаны на парковке, вся площадь принадлежит исключительно вам и трём местным голубям."},"d1-2":{"arch":"Стиль: поздняя готика с предвозвестниками Ренессанса (полукруглые арки вместо стрельчатых!). Материалы: pietra forte, pietra serena в деталях, бронза (метод выплавляемого воска), каррарский мрамор. Конструкция: три широких пролёта с крестовыми сводами, приподнятый подиум на ступенях, полигональные пучковые опоры.","history":"Сделайте буквально три шага вправо от Палаццо Веккьо — и вы в Лоджии деи Ланци. Построили её в 1376–1382 годах архитекторы Бенчи ди Чионе и Симоне ди Франческо Таленти для вполне прозаической цели: чтобы городские власти могли проводить торжественные церемонии и встречать послов на свежем воздухе, не промокнув под тосканским дождём. Посмотрите внимательно на арки: хотя здание строили в эпоху готики, они уже не острые стрельчатые, а широкие полукруглые — искусствоведы называют эту лоджию тихим «мостом» к Ренессансу. Пространство перекрыто лёгкими крестовыми сводами, а в пазухах арок красуются аллегории добродетелей (Вера, Надежда, Милосердие, Справедливость и др.) по рисункам Аньоло Гадди.\n\nПочему «деи Ланци»? В XVI веке герцог Козимо I Медичи решил, что его личная немецкая гвардия — ландскнехты («ланци») — должна ночевать поближе к телу, и расквартировал их прямо здесь. Солдаты пили вино, чистили алебарды и плевали на площадь, пока Медичи не превратили лоджию в парадный скульптурный зал.\n\nДавайте пройдём взглядом слева направо. Ближе к площади стоят две античные мраморные львицы (Медичи скупали античность как современные олигархи — яхты). В переднем левом углу — бронзовый шедевр «Персей с головой Медузы» Бенвенуто Челлини (1545–1554). Это не просто скульптура, а инженерный подвиг: Челлини отливал фигуру методом выплавляемого воска почти целиком, в печи не хватило бронзы на ногу героя — и, по его собственным мемуарам, мастер в панике швырнул в плавильный тигель всю свою домашнюю оловянную посуду (современная металлургия подтверждает: олова там действительно больше нормы, хотя и не настолько драматично, как он врал).\n\nВ переднем правом углу — «Похищение сабинянок» Джамболоньи (1574–1582), высеченное из единого бракованного блока мрамора с трещиной: образец маньеристской «змеевидной» композиции (figura serpentinata), которую можно обходить по кругу и везде видеть новый ракурс. В глубине — античные римские статуи и «Похищение Поликсены» Пио Феди (1865), настолько ловко стилизованное под старину, что туристы годами принимают его за Ренессанс.","facts":["Обойдите «Персея» сзади: затылок его крылатого шлема — скрытый автопортрет самого Бенвенуто Челлини (борода, нос и вечная самоуверенность на месте).","Оригинальный мраморный постамент «Персея» с рельефами давно спрятан в музее Барджелло — на площади стоит точная копия.","Вход под аркаду абсолютно бесплатный круглосуточно: редкий случай в Италии, когда оригиналы XVI века можно разглядывать без билета и металлоискателя."],"tip":"Если пошёл январский дождь, просто переждите его здесь: вряд ли в мире найдётся навес с более впечатляющим художественным сопровождением."},"d1-3":{"arch":"Стиль: пьемонтский академический неоклассицизм / стиль «Умбертино» (конец XIX в.). Материалы: pietra serena и pietra forte в облицовке фасадов, штукатурка, чугун в уличных фонарях, бронза. Конструкция: регулярная прямоугольная сетка кварталов (наследие римского каструма I в. до н. э.), гигантская триумфальная арка с пролётами для транспорта.","history":"Поздравляю, вы стоите в геометрическом центре римской Флоренции: именно здесь в 59 году до н. э. ветераны Юлия Цезаря разметили квадратный военный лагерь (каструм) с двумя главными осями — кардо и декуманус. В центре располагался форум. Прошло две тысячи лет, на месте форума вырос живописный, но чудовищно тесный и антисанитарный средневековый рынок Mercato Vecchio с кроличьими переулками, башнями и еврейским гетто.\n\nА теперь оглянитесь и вздохните: почти всё, что вы видите сегодня, — результат радикального «обновления» конца XIX века (1885–1895), когда Флоренция ненадолго стала столицей объединённой Италии и решила подражать Парижу барона Османа. Под лозунгом «оздоровления города» архитектор Джузеппе Поджи и его коллеги снесли десятки древних башен, церквей и целое гетто, возведя на их месте прямоугольные буржуазные дворцы с аркадами в пьемонтском академическом стиле (ещё его называют «стилем Умбертино»).\n\nПосмотрите прямо перед собой на гигантскую Триумфальную арку («Арконе», архитектор Винченцо Микели, 1895). Прочитайте надпись на аттике: «Древний центр города восстановлен из векового убожества к новой жизни». Звучит как пресс-релиз современного застройщика, сносящего исторический квартал ради торгового центра — флорентийцы до сих пор безжалостно шутят над этой пафосной плитой.\n\nПосмотрите по сторонам от площади: слева и справа блестят витрины старейших литературных кафе — Gilli (основано в 1733 году, переехало сюда в 1917-м), Paszkowski и Caffè delle Giubbe Rosse («Красные жилеты»), где в начале XX века пили абсент и дрались на стульях итальянские футуристы. С другой стороны площади посреди камня одиноко торчит маленькая колонна — Colonna dell'Abbondanza (Колонна Изобилия): единственная уцелевшая метка перекрёстка римских дорог, на которой когда-то закрепляли колокол, возвещавший открытие и закрытие старого рынка.","facts":["Винтажная карусель в углу площади работает с начала XX века и считается неофициальным спасителем родителей в центре города.","В XIX веке во время сноса старого квартала рабочие вскрыли настоящие римские термы и фундамент храма Юпитера, Юноны и Минервы — археологи умоляли оставить их открытыми, но городские отцы быстро засыпали руины обратно, чтобы не мешать движению колясок.","Чашка кофе за столиком на площади обойдётся в 2–3 раза дороже, чем если выпить тот же эспрессо стоя у стойки внутри Caffè Gilli (в Италии «сервисный сбор за стул» — древняя и незыблемая традиция)."],"tip":"Зайдите в Gilli просто посмотреть на потолки в стиле Belle Époque, витражи и мраморные стойки — заплатите только за эспрессо у бара (~2 €) и почувствуете себя столичным аристократом."},"d1-4":{"arch":"Стиль: флорентийский романский проторенессанс («инкрустационный стиль»). Материалы: белый каррарский мрамор (marmo bianco di Carrara), тёмно-зелёный змеевик из Прато (marmo verde di Prato / serpentino), позолоченная бронза (ворота). Конструкция: октагональный план, двойной восьмигранный шатровый купол (пирамидальный внутри, скрытый под крышей) и разгрузочные внутренние галереи матронеи.","history":"Поверните голову к восьмиугольному мраморному зданию напротив главного фасада Дуомо — это Баптистерий Сан-Джованни, одно из старейших сооружений Флоренции (освящён в 1059 году на фундаментах римского здания I–IV веков н. э.). Местные веками верили, что это переделанный античный храм бога Марса, и страшно этим гордились. Стиль здания — флорентийский романский проторенессанс: строгая геометрия, полукруглые арки и характерная полихромная инкрустация — чередование полос белого каррарского мрамора и тёмно-зелёного серпентина из Прато. Именно этот «зебровый» графический контраст позже станет фирменным кодом всей флорентийской архитектуры.\n\nОбратите внимание на конструкцию: под невысокой пирамидальной крышей прячется внушительный восьмигранный шатровый купол диаметром около 25,6 метра — именно его устройство позже подскажет Брунеллески инженерные решения для гигантского купола соседнего собора. Стены разделены на три яруса: внизу слепые аркады, в середине — стройные окна с треугольными и полукруглыми фронтонами, наверху — аттик, и всё это идеально выверено по пропорциям.\n\nПодойдите ближе к трём бронзовым дверям — это отдельная история итальянской ярмарки тщеславия. Самые знаменитые — восточные «Врата Рая» (напротив собора). В 1401 году могущественный цех торговцев шерстью (Arte di Calimala) объявил первый в истории Европы публичный художественный конкурс на создание северных дверей: в финал вышли Лоренцо Гиберти и молодой Филиппо Брунеллески. Победил Гиберти (его отливка была технически чище и тратила меньше дорогой бронзы — в городе банкиров это железобетонный аргумент!). Обиженный Брунеллески уехал в Рим изучать античные своды, чтобы вернуться через 15 лет и переплюнуть всех куполом Дуомо.\n\nА восточные двери Гиберти делал целых 27 лет (1425–1452), используя линейную перспективу — фигуры на переднем плане выходят почти круглой скульптурой, а дальние планы тают в тончайшем рельефе (техника stiacciato). Микеланджело, увидев их, якобы произнёс: «Они достойны украшать врата Рая» — название приклеилось намертво.","facts":["На «Вратах Рая» снаружи вы видите точнейшие копии — оригиналы после разрушительного наводнения 1966 года (когда вода Арно вышибла створки и смыла часть панелей) отреставрировали и поместили в герметичные витрины музея Опера-дель-Дуомо.","Внутри купол покрыт золотой византийской мозаикой XIII–XIV веков (при участии Чимабуэ и Коппо ди Марковальдо) со сценой Страшного суда — восемь метров жутковатого, но завораживающего дьявола, пожирающего грешников, вдохновляли самого Данте Алигьери.","В баптистерии крестили всех коренных флорентийцев до XIX века — включая Данте Алигьери (1265), который с любовью называл его «мой прекрасный Сан-Джованни»."],"tip":"Сходите обойти баптистерий по кругу: южные двери Андреа Пизано (1330–1336) показывают ещё строгий средневековый рельеф — идеальный контраст с перспективной роскошью Гиберти."},"d1-5":{"arch":"Стиль: итальянская высокая готика (треченто). Материалы: трёхцветный мрамор — белый (Каррара), зелёный (Прато), розовый (Маремма). Конструкция: квадратная призма 14,5 × 14,5 м высотой 84,7 м, пять ярусов с угловыми контрфорсами; толщина стен ступенчато уменьшается кверху для устойчивости, окна увеличиваются для визуального и физического облегчения массы.","history":"Посмотрите прямо вверх и попробуйте не уронить телефон: перед вами Колокольня Джотто (Campanile di Giotto) — 84,7 метра чистейшего архитектурного изящества. Заложил её в 1334 году великий живописец Джотто ди Бондоне, которого назначили главным архитектором собора — по принципу «кто хорошо рисует объём, тот и башню сложит». Правда, через три года (1337) Джотто умер, успев достроить лишь нижний ярус. Дальше эстафету подхватил скульптор Андреа Пизано, а завершил в 1359 году Франческо Таленти.\n\nОбратите внимание на цветовое решение: в отличие от строгого двухцветного баптистерия, колокольня одета в трёхцветный мрамор — белый каррарский, тёмно-зелёный серпентин из Прато и тёплый розовый мрамор из Мареммы. За счёт того, что башня стоит отдельно от собора (итальянская традиция campanile), её можно обойти со всех сторон и рассмотреть рельефы как каменную энциклопедию средневековой жизни.\n\nИнженерный секрет башни кроется в окнах — посчитайте проёмы по мере подъёма взгляда! На третьем ярусе по два двойных окна (бифоры), на четвёртом — снова по два более высоких и воздушных, а на самом верхнем этаже звонницы — по одному гигантскому тройному окну (трифора) с витыми мраморными колонками и щипцами (вимпергами). Такое постепенное раскрытие проёмов работает сразу на две задачи: физически облегчает вес верхних стен и создаёт оптическую иллюзию ещё большей высоты и лёгкости. А наверху башню должна была венчать 30-метровая готическая игла-шпиль — но деньги кончились (привет, флорентийская традиция!), и колокольня получила плоскую смотровую террасу.","facts":["В нижних шестиугольных и ромбовидных панелях (оригиналы в музее Опера-дель-Дуомо) показаны не только библейские сцены, но и «свободные искусства» и земные ремёсла — земледелие, ткачество, медицина, навигация и даже строительство.","Внутри нет лифта — ровно 414 ступенек по узкой каменной винтовой лестнице. Зато сверху открывается лучший кадр на гигантский черепичный купол Брунеллески (чего с самого купола вы, понятное дело, не увидите).","В звоннице висят семь исторических колоколов — самый большой (Campanone / Santa Reparata) отлит в 1705 году и весит больше пяти тонн."],"tip":"Для первого дня идеально просто полюбоваться пропорциями снизу и не тратить силы на 414 ступенек — подъём лучше оставить только тем, кто любит кардио с видом."},"d1-6":{"arch":"Стиль: эталон городского дворца раннего Возрождения (кватроченто). Материалы: pietra forte снаружи с градацией рустовки, pietra serena во внутреннем дворе, мрамор и фрески внутри. Конструкция: трёхъярусный куб с монументальным античным карнизом на консолях; классическая стратификация кладки снизу вверх (грубый руст → мягкий руст → гладкая тёсаная кладка).","history":"Вы подходите к фамильной «штаб-квартире» главных спонсоров итальянского Ренессанса — Палаццо Медичи-Риккарди. Построил его в 1444–1460 годах архитектор Микелоццо ди Бартоломео по заказу Козимо Старшего Медичи. История выбора архитектора — чистый бизнес-триллер: Козимо сначала заказал проект гениальному Филиппо Брунеллески, но тот нарисовал настолько пафосный дворец, что хитрый банкир понял — горожане просто утопят его из зависти и политической ревности. Козимо отдал проект более скромному Микелоццо (говорят, Брунеллески в ярости разбил деревянный макет прямо на полу), и тот изобрёл канонический образец флорентийского городского дворца на следующие сто лет.\n\nВзгляните на фасад снизу вверх — перед вами учебник по оптической психологии в камне. Первый ярус сложен из грубейшей, почти дикой рустовки (bugnato rustico) — это защитный панцирь, а каменные скамьи вдоль фасада («уличные скамьи просителей») служили местом ожидания для клиентов банка. Второй ярус — более сглаженная, аккуратная квадровая рустовка с двойными окнами-бифорами. Третий ярус — совершенно гладкая тёсаная стена (bugnato liscio), венчаемая гигантским классическим карнизом на мощных консолях, впервые со времён Античности. За счёт уменьшения рельефа кладки и высоты этажей (с первого к третьему) массивное здание кажется лёгким и гармоничным, а уличный шум и солнечный свет работают на эффект глубины.\n\nВнутри — обязательно зайдите в Капеллу волхвов (Cappella dei Magi), крошечную семейную молельню, расписанную в 1459 году Беноццо Гоццоли. Сюжет формально библейский — шествие трёх волхвов в Вифлеем. На деле это откровенный пиар-альбом семьи Медичи: все «святые цари» и свита в парче, бархате и драгоценностях списаны с членов семьи (молодого Лоренцо Великолепного, Козимо Старшего), а среди зевак скромно стоит и сам художник в красной шапке со своим именем на ленте.","facts":["В XVII веке дворец продали богатой семье Риккарди, которая удлинила фасад вправо (заметить границу расширения почти невозможно — мастера идеально скопировали кладку XV века) и пристроила роскошную барочную Галерею Луки Джордано.","На внутренней террасе и во дворе стояли первые шедевры эпохи — знаменитый бронзовый «Давид» Донателло и «Юдифь и Олоферн», которые сегодня хранятся в музеях.","Выходной у палаццо — именно среда! Поэтому мы перенесли визит на воскресенье, чтобы вы не поцеловали закрытые ворота."],"tip":"Билет стоит около 10 € — осмотр занимает ~45 минут, внутри почти нет очередей, а капелла с золотом и ультрамарином (сделанным из настоящего ляпис-лазури!) оставляет ощущение сокровищницы."},"d1-7":{"arch":"Стиль: ансамбль раннего Ренессанса (кватроченто) + позднее барокко. Материалы: pietra serena (серо-голубой песчаник), светлая штукатурка, поливная глазурованная терракота Андреа делла Роббиа. Конструкция: модульный портик Брунеллески с девятью полукруглыми арками на тонких коринфских колоннах и парусными сводами — идеальная математическая сетка.","history":"Поздравляю, вы вышли на, пожалуй, самую гармоничную и спокойную площадь Флоренции — Piazza della Santissima Annunziata. Это первый в истории Европы цельно спланированный ренессансный ансамбль: три его стороны украшены одинаковыми открытыми лоджиями, которые как бы разговаривают друг с другом на одном архитектурном языке.\n\nПосмотрите направо: перед вами Воспитательный дом (Ospedale degli Innocenti), заложенный в 1419 году Филиппо Брунеллески по заказу могущественного цеха шелкопрядчиков (Arte della Seta). Искусствоведы считают это здание официальной точкой отсчёта архитектуры Ренессанса! Взгляните на ритм портика: всё построено по простому арифметическому модулю — ширина арки равна высоте колонны и глубине галереи, а каждый квадратный пролёт перекрыт лёгким парусным сводом. Конструктивные линии выделены серым песчаником pietra serena на фоне ослепительно белой штукатурки — эта графичная двухцветная эстетика определила облик Тосканы на века.\n\nВ пазухах арок справа посмотрите на знаменитые круглые бело-голубые медальоны со спелёнатыми младенцами: это фирменная глазурованная терракота мастерской Андреа делла Роббиа (1487), изобретение, которое не боится ни дождя, ни мороза. Слева от фасада — крутящееся «Колесо невинных» (Ruota degli Innocenti): старинное устройство в стене, куда бедные матери могли анонимно положить младенца, позвонить в колокольчик и уйти.\n\nПосмотрите прямо на базилику Святейшего Благовещения (портик 1601 года) и налево — на Лоджию сервитов, построенную Антонио да Сангалло Старшим в XVI веке: он благоразумно не стал изобретать велосипед, а честно скопировал ритм Брунеллески, чтобы сохранить целостность площади. В центре стоят конная статуя герцога Фердинандо I Медичи работы Джамболоньи (1608, отлита из пушек, отбитых у османов) и два причудливых бронзовых фонтана Пьетро Такки с морскими чудовищами (1629).","facts":["Встаньте в самом центре площади и посмотрите на окна главного фасада Палаццо Будини Гаттай (справа в глубине): одно окно всегда остаётся слегка приоткрытым — по романтической легенде, в XVI веке жена влюблённого солдата ждала мужа с войны и умерла у этого окна, а потом попытки закрыть створку якобы вызывали скандалы и полтергейст.","Внутри базилики сохранилась чудотворная фреска Благовещения (1252), лицо Мадонны на которой, по преданию, дописал ангел, пока уставший художник заснул.","Ospedale degli Innocenti считается старейшим детским приютом в Европе — он непрерывно функционировал с 1445 года вплоть до конца XIX века."],"tip":"Посидите пять минут на широких мраморных ступенях портика Брунеллески — здесь собираются студенты-архитекторы, почти нет сувенирных лавок и идеальный вид на колокольню Дуомо."},"d1-8":{"arch":"Стиль: промышленный модернизм / «архитектура железа и стекла» XIX века. Материалы: кованое железо, чугунные колонны, стекло, облицовка нижнего яруса из pietra forte. Конструкция: двухуровневый крытый павильон с широкими стеклянными пролётами, вдохновлённый парижским рынком Les Halles и Хрустальным дворцом в Лондоне.","history":"Если к этому моменту у вас уже заурчало в животе — значит, мы идём строго по расписанию. Перед вами Центральный рынок Флоренции (Mercato Centrale), шедевр индустриальной архитектуры XIX века. Построил его в 1870–1874 годах всё тот же неутомимый Джузеппе Поджи (в сотрудничестве с инженером Джузеппе Менгони, автором знаменитой миланской Галереи Виктора Эммануила II).\n\nЗдание задумывалось как ультрасовременный ответ росту города, когда Флоренция была столицей Италии: традиционный каменный низ из рустованного pietra forte (чтобы гармонировать с соседним районом Сан-Лоренцо) неожиданно взмывает вверх ажурной конструкцией из чугуна, кованого железа и огромных стеклянных окон. Такая «железно-стеклянная» инженерия давала внутри дневной свет, естественную вентиляцию от запахов мяса и рыбы и позволяла перекрыть колоссальное пространство без толстых несущих стен.\n\nСегодня на первом этаже царит классический тосканский базар: мясные лавки, выдержанный сыр пекорино, оливковое масло первого отжима, белые трюфели, вяленые томаты и ароматный хлеб без соли (pane sciocco — старинная традиция, начавшаяся в XII веке, когда Пиза перекрыла поставки соли Флоренции!). А на втором этаже работает современный гастрокорт, где под стальной крышей 1874 года сидят и студенты, и местные бабушки, и туристы.","facts":["Попробуйте культовый флорентийский бутерброд с лампредотто (Lampredotto) — это медленно тушёный говяжий рубец в хрустящей булочке с острым и зелёным соусом. Звучит пугающе, на вкус — нежнейшее рагу; впрочем, если внутренности не ваше, здесь есть отличная полента, трюфельная паста и канноли.","В XIX веке местные торговцы сначала наотрез отказались переезжать в «железную теплицу», и рынок несколько лет стоял полупустым, пока власти силой не закрыли старые уличные лавки.","Наружные кварталы вокруг рынка — исторический район кожевенников и уличных палаток (Mercato di San Lorenzo)."],"tip":"Для спокойного обеда поднимайтесь на второй этаж: столы общие, напитки заказывают прямо на месте, цены честные, а туалеты бесплатные (что для центра Италии почти чудо)."},"d1-9":{"arch":"Стиль: историческая жилая застройка района Сан-Лоренцо (XV–XIX вв.). Материалы: штукатурка, каменные порталы из pietra forte, сводчатые подвальные потолки тратторий. Конструкция: узкие средневековые парцеллы с глубокими внутренними помещениями и традиционными дровяными печами.","history":"Прямо вокруг площади Центрального рынка и в переулках к Дуомо тянется ваша «антитуристическая» гастрономическая зона. Здесь в старых сводчатых тратториях с деревянными балками, толстыми стенами из pietra forte и гулким залом исторически обедали ремесленники, грузчики и студенты ближайшего университета.\n\nОбратите внимание на местную кулинарную логику, которая напрямую связана с архитектурой и экономикой города: тосканская кухня — это «cucina povera» («кухня бедняков»), где в дело шло абсолютно всё: вчерашний чёрствый хлеб (отсюда густой томатный суп pappa al pomodoro и салат panzanella), недорогие фасоль и капуста (ribollita), субпродукты. А главная звезда меню — флорентийский стейк (bistecca alla fiorentina) весом минимум в килограмм на кости, который жарят исключительно с кровью на дубовых и оливковых углях. Попросите прожарку «well done» — повар посмотрит на вас так, будто вы предложили налить кетчуп в чашку эспрессо.","facts":["В «Trattoria Zà Zà» (работает с 1977 года на самой площади рынка) интерьер напоминает старый кинотеатр с фотографиями звёзд; летом и зимой здесь бывает очередь, поэтому лучше приходить либо до 12:30, либо после 14:30.","В джелатерии «Perché no!» (неподалёку от площади Синьории, работает с 1939 года) готовят натуральное мороженое без красителей и химии — берите фисташковое, кунжутно-мёдовое или фиор-ди-латте.","Настоящее джелато никогда не лежит в металлических кюветах яркими «кислотными» горами — чем скромнее цвет и ниже горка, тем натуральнее состав."],"tip":"Если хотите сэкономить время, заскочите за трюфельной пастой или пиццей прямо на 2-й этаж рынка, а джелато оставьте на прогулку к следующей точке."},"d1-10":{"arch":"Стиль: флорентийское барокко XVII века. Материалы: тёплый охристо-коричневый песчаник pietra forte, белая штукатурка, полихромный мрамор в алтарях. Конструкция: однонефный храм-зал в форме латинского креста с боковыми капеллами (контрреформационный тип по образцу церкви Иль-Джезу в Риме) и роскошно декорированный двухъярусный фасад.","history":"Вы выходите на главную модную артерию Флоренции — улицу Via de’ Tornabuoni, где когда-то скакали рыцари на турнирах, а сегодня витрины Gucci, Prada и Ferragamo выглядят строже, чем входы в швейцарский банк. Посреди этой ренессансной суровости неожиданно вырастает редкий для Флоренции гость — пышная церковь Святых Михаила и Гаэтана (Santi Michele e Gaetano).\n\nСтроили её в 1604–1648 годах по заказу ордена театинцев архитекторы Маттео Ниджетти и Герардо Сильвани. Почему она выглядит непривычно «театрально» на фоне суровых соседних палаццо? Дело в стиле: это редкий пример полноценного флорентийского барокко эпохи Контрреформации. Чтобы отвлечь горожан от протестантских идей и укрепить авторитет католической церкви, фасаду придали мощный пластический рельеф — сдвоенные пилястры, глубокие ниши со статуями, динамично разорванный фронтон и резкие контрасты света и тени на камне pietra forte.\n\nВнутри — классический «зал» с одним широким нефом и боковыми капеллами, великолепная акустика и редкая тишина: большинство туристов просто пробегают мимо, загипнотизированные сумочками на соседней витрине.","facts":["Внутри стоит обратить внимание на богатую капеллу Франческини и мраморный декор XVII века — для строгой, сдержанной Флоренции такое изобилие резного мрамора выглядит почти как вызов.","В эпоху флорентийской столицы (1865) фасад планировали даже сильнее перестроить, но, к счастью, бюджет вовремя закончился.","Вход в церковь бесплатный — идеальный пятиминутный тайм-аут от шума главной торговой улицы."],"tip":"Обязательно поднимите взгляд на резной мраморный герб над главным порталом и спуститесь на пару метров влево — оттуда открывается потрясающий кадр с контрастом барочной церкви и готической суровости палаццо."},"d1-11":{"arch":"Стиль: зрелое раннее Возрождение (кватроченто). Материалы: громадные блоки песчаника pietra forte, кованое железо (факелодержатели и кольца для лошадей). Конструкция: грандиозный симметричный куб с тремя одинаково обработанными ярусами подушечного руста (bugnato a cuscino), гигантский классический карниз (cornicione) на высоту 2,2 метра, выдержанный по золотому сечению.","history":"Два шага вниз по улице — и перед вами настоящая каменная глыба, перед которой даже соседние особняки жмутся к стене: Палаццо Строцци. Его заложил в 1489 году Филиппо Строцци Старший — богатый банкир и заклятый политический конкурент Медичи. Как только клан Медичи немного ослаб, Строцци тут же решил построить дворец «чуть выше, чуть шире и гораздо дороже», чем Палаццо Медичи-Риккарди. Даже дату закладки первого камня (6 августа 1489 года) подгадали с помощью придворного астролога!\n\nНад проектом работали Бенедетто да Майано, Джулиано да Сангалло и Симоне дель Поллайоло (по прозвищу Иль Кронака). Для стройки пришлось снести 15 средневековых домов — и в итоге получился абсолютный эталон ренессансного дворца-крепости. Посмотрите на кладку: в отличие от Палаццо Медичи, здесь все три этажа покрыты ровным, аккуратно выпуклым «подушечным» рустом (bugnato a cuscino), идеально выверенным по размеру. Каждый ярус разделён изящным карнизом с зубчиками (дентикулами), а сверху дворец накрыт колоссальным античным карнизом — его вынос над стеной составляет более двух метров! (Причём с четвёртой, западной стороны карниз так и не достроили — в 1538 году у семьи просто кончились деньги).\n\nВзгляните на углы фасада: здесь висят знаменитые кованые железные фонари, кольца для привязи коней и держатели для факелов работы мастера Никколо Гроссо по прозвищу «Иль Капарра» («Задаток») — он прославился тем, что требовал предоплату даже у самых могущественных банкиров Флоренции.","facts":["В отличие от мрачного снаружи Палаццо Веккьо, внутренний двор Строцци (вход бесплатный!) поражает воздушными полукруглыми арками, сбалансированной симметрией и серо-белым ритмом pietra serena и штукатурки.","Филиппо Строцци умер в 1491 году, так и не дожив до переезда — стройка тянулась до 1538 года, когда его внуки уже давно переругались между собой.","Сегодня здесь проходят главные временные выставки современного и классического искусства во Флоренции (часто со смелыми инсталляциями прямо во дворе)."],"tip":"Зайдите во внутренний двор абсолютно бесплатно: здесь часто бывают крутые арт-инсталляции, а главное — с любого ракурса идеально видна геометрия ренессансного двора."},"d1-12":{"arch":"Стиль: основа XIII в. (монастырская готика), фасад 1637 г. (раннее флорентийское барокко), интерьер XVIII в. Материалы: pietra forte, pietra serena, мраморная облицовка фасада (одна из первых во Флоренции с применением элементов барокко), фресковая живопись. Конструкция: однонефный зал с деревянной стропильной крышей (скрытой под сводами) и трапезной.","history":"Уйдя немного западнее от шумного центра, вы оказываетесь на тихой площади у церкви Всех Святых — Chiesa di Ognissanti. Основали её в 1251 году монахи-гумилиаты, знаменитые тем, что держали огромные шерстяные мануфактуры и отлично зарабатывали на сукне, не забывая молиться. В XVII веке архитектор Маттео Ниджетти подарил храму строгий раннебарочный фасад (в XIX веке его дополнительно укрепили и обновили в травертине), который до сих пор выделяется спокойной светлой пластикой.\n\nА теперь главное ради чего сюда ходят знатоки: это «тихий семейный пантеон» богатой флорентийской семьи Веспуччи и место упокоения великого Сандро Боттичелли! Внутри церкви (вход бесплатный!) в маленьком правом трансепте в полу лежит скромная круглая мраморная плита с именем Сандро Филипепи — то есть Боттичелли (1445–1510). Говорят, художник завещал похоронить себя именно здесь, у ног своей музы — знаменитой красавицы Симонетты Веспуччи, с которой он писал и «Венеру», и «Весну».\n\nВторой великий дуэт спрятан прямо в нефе — напротив друг друга, будто на творческой дуэли, висят две знаменитые фрески XV века: «Святой Августин в келье» работы Боттичелли (1480) и «Святой Иероним в келье» Доменико Гирландайо (1480). Сравните два стиля лицом к лицу: нервная, страстная, динамичная линия Боттичелли — против спокойного, математически точного и зажиточного реализма Гирландайо.","facts":["На одной из стен монастыря (во дворе/трапезной) хранится потрясающая «Тайная вечеря» (Cenacolo) работы Доменико Гирландайо (1480) — именно её композицией позже вдохновлялся Леонардо да Винчи в Милане.","В этой же церкви похоронен легендарный мореплаватель Америго Веспуччи (чей род подарил имя сразу двум континентам!).","Снаружи площадь кажется тихой и сонной — туристы сюда почти не доходят, а рядом прячется легендарная старая аптека."],"tip":"Возьмите пару монет по 50 центов, чтобы подсветить фрески Боттичелли и Гирландайо (классический итальянский «платный свет» — выключатель рядом с табличкой)."},"d1-13":{"arch":"Стиль: ренессансные монастырские своды (XIV–XVI вв.) + интерьеры XIX века (неоготика и модерн). Материалы: расписные сводчатые потолки, ореховое дерево в шкафах (1848), майолика, стекло, мраморные прилавки. Конструкция: анфилада бывших монастырских залов и капеллы с крестовыми сводами.","history":"Поздравляю, вы заходите в старейшую действующую аптеку-парфюмерию Европы — Officina Profumo-Farmaceutica di Santa Maria Novella. Монахи-доминиканцы переехали сюда в 1221 году и сразу разбили в монастырском саду огород лекарственных трав: дистиллировали розовую воду, гнали настои от чумы и меланхолии, а заодно придумали косметику. В 1612 году лавку официально открыли для широкой публики.\n\nДаже если вы не собираетесь покупать одеколон за 120 €, зайдите внутрь просто как в бесплатный музей дизайна! Анфилада комнат потрясает: расписные неоготические своды XIX века (бывшая монастырская ризница и капелла Святого Николая), старинная резная мебель из орехового дерева, хрустальные люстры, мраморные вазы и винтажные аптекарские весы. В воздухе стоит густой, но благородный шлейф из ириса, бергамота, сандала и древних специй.\n\nИх главный хит продаж — парфюм Acqua della Regina («Вода королевы»), созданный в 1533 году специально для Екатерины Медичи перед её свадьбой с будущим французским королём Генрихом II: считается, что именно с этого флакона и пошла мода на парфюмерию во Франции (да, французы не любят об этом вспоминать).","facts":["В углу можно найти старинное зелье «Acqua di Santa Maria Novella» (официально — ароматическая вода с мятой, раньше монахи прописывали её от «истерики» и обмороков — по сути, прообраз корвалола в люксовой упаковке).","В дальней части комплекса сохранился маленький монастырский дворик с лекарственными растениями и исторический музей-комната с древними перегонными кубами.","Вход абсолютно бесплатный — но держите кошелёк покрепче, упаковка у мыла и саше такая, что уйти с пустыми руками требует стальной воли."],"tip":"Возьмите бесплатную бумажную карточку-тестер (ароматический блоттер) с их фирменным ирисом — отличный сувенир и закладка для книги за 0 €."},"d1-14":{"arch":"Стиль: нижний ярус — готика (XIII–XIV вв.), верхний ярус — высокое раннее Возрождение (1456–1470, Леон Баттиста Альберти). Материалы: белый каррарский мрамор и тёмно-зелёный серпентин из Прато (инкрустация). Конструкция: строгое геометрическое модульное построение фасада вписывается в равносторонний квадрат; гигантские волюты (завитки) впервые в истории маскируют разницу высот центрального нефа и боковых крыльев.","history":"Завершаем прогулочную часть воскресенья у величественной базилики Санта-Мария-Новелла (Piazza di Santa Maria Novella). Заложили её монахи-доминиканцы в 1279 году — ровно на противоположном краю города от своих главных богословских конкурентов, францисканцев из Санта-Кроче.\n\nА теперь остановитесь посреди площади и внимательно рассмотрите фасад — это настоящий учебник по истории архитектуры на одной стене! Нижний ярус с готическими стрельчатыми нишами для гробниц (авэлло) построили в XIII–XIV веках. Потом деньги закончились, и храм почти сто лет стоял недостроенным. В 1456 году богатый купец Джованни Ручеллаи нанял гениального теоретика искусства Леона Баттисту Альберти, чтобы закончить фасад в духе новой эпохи Ренессанса.\n\nАльберти столкнулся с головоломкой: как поженить уже существующий средневековый низ с модной античной симметрией? Его решение вошло во все учебники мира! Весь фасад он вписал в идеальный квадрат (высота равна ширине), верхнюю часть построил как античный храм с треугольным фронтоном, а перепад высот между высоким центральным нефом и низкими боковыми нефами изящно закрыл двумя гигантскими мраморными завитками — волютами. Позже эти волюты скопировали тысячи церквей барокко по всей Европе! А на фасаде обратите внимание на два странных научных прибора справа и слева внизу — армиллярную сферу и солнечные часы (1572, Игнацио Данти): флорентийцы хотели точно вычислять дату Пасхи.","facts":["Внутри церкви (если решите зайти, билет ~7,5 €) хранится фреска «Троица» Мазаччо (1425–1428) — первая в истории мировой живописи работа с абсолютно точной математической линейной перспективой (стена будто пробита вглубь на несколько метров!).","На стенах самой площади обратите внимание на два обелиска, стоящих на спинах четырёх маленьких бронзовых черепах (работы Джамболоньи): здесь в XVI веке устраивали яростные гонки на колесницах (Palio dei Cocchi) прямо между ними.","Названия «флорентийская готика» и «доминиканский минимализм» особенно заметны внутри — арки главного нефа постепенно сужаются к алтарю, создавая оптическую иллюзию ещё большей длины храма."],"tip":"Полюбуйтесь фасадом в лучах закатного солнца прямо со скамейки на площади — идеальный момент, чтобы выдохнуть и неспешно вернуться домой пешком (~15 мин)."},"d2-1":{"arch":"Стиль: итальянский рационализм / фашистский модернизм (1932–1935, группа Тоскана / Джованни Микелуччи). Материалы: pietra forte снаружи (дань уважения соседней Санта-Мария-Новелле), травертин, латунь, стеклоблоки и стальной пролёт. Конструкция: асимметричный горизонтальный объём (антипод вертикальному пафосу Рима), гигантский стеклянный «водопад» над главным залом, перекрывающий платформу без лишних колонн.","history":"Понедельник — ваш законный выходной от флорентийской культуры! Помните золотое правило Италии: в понедельник почти все государственные музеи (Уффици, Барджелло, Питти, Академия) намертво закрыты. Поэтому мы мудро уезжаем из города — куда именно (Сиена, Пиза, Лукка, Болонья или тосканские винодельни), решать вам, а вот отправная точка одна: главный вокзал Firenze Santa Maria Novella (SMN).\n\nДаже вокзал здесь — архитектурный памятник мировой значимости! Построен он в 1932–1935 годах группой молодых архитекторов «Gruppo Toscano» во главе с Джованни Микелуччи. Во времена Муссолини от архитекторов требовали помпезных римских колонн и гигантских орлов. Но Микелуччи сделал гениальный ход: он построил ультрасовременное приземистое здание в стиле рационализма — никаких колонн, сплошные чистые горизонтальные линии, а снаружи облицевал его тем же местным камнем pietra forte, что и древняя базилика Санта-Мария-Новелла прямо напротив, чтобы вокзал не спорил с историческим центром. Сверху на фасаде красуется гигантский стеклянный «водопад» — окно, которое днём заливает кассовый зал светом, а вечером светится как маяк.","facts":["Поезд в Пизу идёт около 1 часа (~9–10 € в одну сторону), в Лукку — 1 ч 20 мин (~8–9 €), в Сиену на автобусе или поезде — ~1 ч 15 мин, в Болонью на скоростном Frecciarossa — всего 38 минут!","Золотое правило итальянских поездов: если купили бумажный региональный билет (Regionale) в автомате, обязательно прокомпостируйте его в зелёном или жёлтом валидаторе ДО посадки на платформу — штраф на месте кусается больнее контролёра.","На вокзале внутри работает легендарная аптека, кафе и чистые платные туалеты (~1 €) — идеальная перевалочная база."],"tip":"От площади Синьории до вокзала SMN всего 1,3 км (~17 минут пешком по ровному центру) — выходите с запасом минут в 25, чтобы спокойно купить кофе и найти платформу."},"d3-1":{"arch":"Стиль: маньеризм (1560–1580, Джорджо Вазари, продолжен Бернардо Буонталенти). Материалы: pietra serena в декоративных членениях и пилястрах, светлая штукатурка, дерево и терракота в скрытом Коридоре Вазари. Конструкция: две длинные параллельные галереи, образующие перспективный «коридор» с видом на Арно через гигантскую серлианскую арку; инновационный железный каркас (первые в истории железные стяжки!), скрепляющий верхний этаж.","history":"Главный день вашей поездки — и вы живёте буквально в 60 секундах ходьбы от входа! Галерея Уффици («uffizi» буквально означает «офисы») строилась в 1560–1580 годах вовсе не ради Боттичелли, а как грандиозный административный центр герцогства по проекту Джорджо Вазари. Козимо I Медичи решил собрать под одной крышей все 13 городских ведомств (суды, налоги, архивы), чтобы чиновники не воровали по углам и были под круглосуточным присмотром.\n\nС точки зрения архитектуры, Уффици — шедевр оптической сценографии маньеризма. Взгляните на длинный узкий двор, зажатый двумя крыльями: это гигантская перспективная «труба», которая чётким ритмом колонн из pietra serena ведёт глаз прямо к арке-лоджии (серлиане) и реке Арно, словно картина в раме! Вазари впервые в крупном масштабе применил внутри каменных стен металлические железные связи, чтобы верхние этажи со стеклянными окнами оставались воздушными и не развалились.\n\nА наверху вдоль реки тянется легендарный Коридор Вазари (1565) — 1-километровый секретный надземный ход, который Вазари построил всего за пять месяцев к свадьбе сына Козимо I! Задача была предельно циничной: чтобы великий герцог мог пешком пройти из Палаццо Веккьо через Уффици и Понте Веккьо прямо в Палаццо Питти, ни разу не столкнувшись со своими любимыми подданными (и потенциальными киллерами). Внутри собраны шедевры Боттичелли («Рождение Венеры», «Весна»), Леонардо да Винчи, Рафаэля, Микеланджело («Тондо Дони»), Тициана и Караваджо.","facts":["В нишах наружной аркады стоят 28 мраморных статуй XIX века — главные герои Тосканы (Данте, Леонардо, Микеланджело, Галилей, Макьявелли, Джотто).","Знаменитое окно с видом на реку в Коридоре Вазари прямо над Понте Веккьо в 1938 году приказал расширить Муссолини, чтобы впечатлить приехавшего в гости Гитлера — до сих пор оно единственное такое огромное на весь мост.","В мае 1993 года возле Уффици произошёл теракт (взорвалась бомба, заложенная мафией) — пострадало несколько картин, погибли люди, а восстановленная башня Торре деи Пульчи напоминает об этом мемориальным деревом."],"tip":"Билеты покупайте только на официальном сайте заранее, берите самый ранний слот (08:15–08:30). После 3,5 часов среди шедевров лучше на часок вернуться домой — отель в двух минутах!"},"d3-2":{"arch":"Стиль: средневековый укреплённый дворец (Палаццо Кастеллани, XI–XIV вв.). Материалы: массивная рустованная кладка из pietra forte. Конструкция: замковая крепостная башня (часть укреплений на берегу Арно), перекрытия на деревянных балках, реставрированные своды.","history":"Сразу за углом Уффици, прямо на набережной Арно, стоит строгий средневековый замок Палаццо Кастеллани (XI век, перестроен в XIV). В эпоху ренессанса здесь заседали судьи, а сегодня внутри прячется настоящий рай для гиков и любителей науки — Музей Галилея (Museo Galileo).\n\nЗдесь собрана одна из лучших в мире коллекций научных инструментов XVI–XIX веков: те самые телескопы, через которые Галилео Галилей впервые увидел спутники Юпитера и кратеры Луны, огромные деревянные армиллярные сферы (модели Вселенной), первые ртутные барометры, линзы, механические часы и электрические машины XVIII века, которыми придворные Медичи развлекали дам, пуская искры.","facts":["Самый сюрреалистичный экспонат музея (в маленькой стеклянной урне в зале Галилея) — заспиртованный средний палец правой руки самого Галилео Галилея! В 1737 году, когда его прах переносили в базилику Санта-Кроче, один ретивый почитатель просто отрезал палец как реликвию. Учитывая отношения Галилея с инквизицией, жест выглядит на редкость символично.","На стенах одного из залов висит гигантский деревянный компас с гербами Медичи — наука и политика здесь всегда шли рука об руку.","В музее замечательный тихий книжный магазин и почти никогда не бывает очередей."],"tip":"Если после 3,5 часов в Уффици мозг уже дымится от святых и мадонн — заходите сюда минут на 45–60: отлично перезагружает восприятие!"},"d3-3":{"arch":"Стиль: средневековый арочный мост (1345, Нери ди Фьораванте / Таддео Гадди). Материалы: pietra forte в мощных быках и арках, деревянные кронштейны и фахверковые пристройки (лавки). Конструкция: три сегментные (пологие!) арки — впервые в Европе с таким смелым пролётом (30 м центральный), позволяющим реке легче проходить в паводок.","history":"Вы выходите на Понте Веккьо — «Старый мост», единственную переправу Флоренции, которая пережила Вторую мировую войну (отступающие немцы в 1944 году взорвали все остальные мосты города, но этот пощадили — зато завалили подходы к нему, взорвав древние кварталы по обоим берегам).\n\nНынешний мост построен в 1345 году — и в момент создания он был настоящим инженерным прорывом! До него мосты строили на высоких полукруглых арках с множеством быков, которые постоянно сносило бурными разливами Арно. Флорентийские мастера применили три широкие, пологие **сегментные арки** (центральный пролёт около 30 метров при подъёме всего 4 метра): под таким мостом вода пролетала с минимальным сопротивлением, а проезжая часть оставалась ровной.\n\nА теперь взгляните на дома, прилепленные по бокам как ласточкины гнёзда: изначально здесь торговали мясники, дубильщики и зеленщики — весь смрад и отходы сбрасывались прямо в реку, а «нависающие» над водой задние комнатки (retrobotteghe) на деревянных подпорках (sporti) достроили, чтобы расширить торговую площадь, не занимая дорогу. Но в 1593 году герцогу Фердинандо I Медичи, гулявшему прямо над мостом по Коридору Вазари, надоел запах гнилого мяса — и он одним указом выгнал мясников, заселив в лавки ювелиров и золотых дел мастеров. С тех пор здесь продают только золото, часы и очень дорогие сувениры.","facts":["Маленький бюст в центре моста посвящён ювелиру Бенвенуто Челлини — вокруг его ограды влюблённые раньше тоннами вешали замки (городские власти их регулярно срезают со штрафом до 160 €, чтобы не уродовать историческую решётку).","Посмотрите вверх на восточный (левый, если идти в Ольтрарно) край моста: именно там тянется закрытая галерея со светлыми квадратными окнами — это тот самый Коридор Вазари.","С точки зрения архитектуры, это единственный средневековый мост такого типа в Европе, полностью сохранивший жилую застройку."],"tip":"Лучшее фото самого Понте Веккьо получается не с него, а со следующего моста (Ponte Santa Trinita) или с набережной Лунгарно — оттуда отлично видны все деревянные подпорки и Коридор Вазари."},"d3-4":{"arch":"Стиль: раннее Возрождение (центральное ядро 1458 г.) + маньеризм (расширение Амманати, XVI в.) + барокко/неоклассицизм (боковые крылья). Материалы: гигантские квадры местного песчаника pietra forte (некоторые блоки длиной до 8 метров!). Конструкция: колоссальная рустовка bugnato rustico, тянущаяся на 205 метров в ширину; двор со стороны садов оформлен как рельефный «каменный спектакль» в трёх ордерах.","history":"Добро пожаловать на левый берег Арно — в район Ольтрарно («За Арно»), традиционно более ремесленный, спокойный и менее туристический. Перед вами грандиозный Палаццо Питти — настолько огромный, что с первого взгляда кажется не дворцом, а декорацией к оперному финалу.\n\nИстория его рождения — чистая классика флорентийской гордыни. В 1458 году банкир Лука Питти, устав от величия Медичи, затеял построить резиденцию, в чьём внутреннем дворе целиком поместился бы весь Палаццо Медичи, а окна были бы больше, чем двери у конкурентов. Заказал проект якобы по старым чертежам Брунеллески (строительством руководил Лука Фанчелли). Вся стройка велась из колоссальных грубо обтёсанных блоков pietra forte, вырубленных прямо в холме Боболи за дворцом (до сих пор видны следы карьера!).\n\nНо финал оказался ироничным: Лука Питти разорился, стройка встала, а в 1549 году обнищавшие потомки Питти продали недостроенного монстра… жене Козимо I Медичи, герцогине Элеоноре Толедской! Медичи переехали сюда, пригласили Бартоломео Амманати, разбили роскошные Сады Боболи и расширили фасад втрое — до впечатляющих 205 метров (позже здесь жили великие герцоги Лотарингские, Наполеон и даже первый король Италии Виктор Эммануил II).","facts":["Взгляните на площадь перед дворцом — она намеренно наклонена вниз, как амфитеатр: это гениальный трюк, чтобы монументальный фасад буквально нависал над зрителем и подавлял масштабом.","Центральные блоки рустовки достигают в длину 6–8 метров — для XV века это были циклопические камни.","Поскольку сегодня в вашем расписании уже был 3,5-часовой Уффици, внутрь дворца мы не идём — просто наслаждаемся масштабом фасада и атмосферой площади Питти (посидеть на тёплой мостовой здесь обожают даже сами флорентийцы)."],"tip":"Обязательно повернитесь спиной к дворцу и посмотрите на противоположные дома через площадь — среди них прячется дом, где в XIX веке останавливался Фёдор Достоевский (там он писал «Идиота»!)."},"d3-5":{"arch":"Стиль: современный инженерный минимализм послевоенного восстановления (1957). Материалы: железобетон с облицовкой из светлого камня и pietra forte. Конструкция: четырёхпролётный арочный мост, воссозданный с деликатными, чуть более тонкими линиями для быстрого городского трафика.","history":"Вы переходите Арно по мосту Понте алле Грацие — и, как это часто бывает во Флоренции, за простым на вид переходом прячется семь веков драмы. Первый каменный мост на этом месте построили в 1237 году (тогда он назывался Понте а Рубаконте), и он был настолько прочным, что пережил знаменитое катастрофическое наводнение 1333 года, смывшее все остальные переправы. Правда, именно его в августе 1944 года взорвали отступающие немецкие войска.\n\nНынешний мост открыли в 1957 году по проекту архитекторов Джованни Микелуччи, Эдоардо Детти и инженера Пьеро Мелуччи. В отличие от воссозданного камень-в-камень соседнего Понте Санта-Тринита, этот мост сознательно построили современным, с изящными тонкими арками — но одели в привычный флорентийский камень, чтобы не резать глаз на фоне исторических панорам.","facts":["В Средневековье на опорах старого моста стояли крошечные каменные кельи, где жили монахини-отшельницы (от часовни Мадонна алле Грацие мост и получил своё название).","Обязательно остановитесь на середине моста: отсюда открывается один из самых открыточных ракурсов сразу на Понте Веккьо, башню Арнольфо и купол Дуомо в одном кадре.","В ноябре 1966 года во время Великого наводнения (Alluvione) вода Арно поднималась почти до самой проезжей части — отметки уровня воды до сих пор висят на домах ближайшей набережной."],"tip":"Идеальная точка, чтобы сделать спокойное панорамное фото, а потом плавно подняться через старинный район Сан-Никколо к закатной смотровой."},"d3-6":{"arch":"Стиль: неоренессансная городская терраса (1869, Джузеппе Поджи). Материалы: pietra forte, pietra serena, бронза (копии работ Микеланджело). Конструкция: мощная подпорная стена-бастион, врезанная в холм с серпантинами и неоклассической лоджией (сейчас кафе) в качестве фоновой доминанты.","history":"Вы дошли до абсолютной кульминации вторника — площади Микеланджело (Piazzale Michelangelo). Это не средневековый памятник, а блестящий проект XIX века: её построил в 1869 году всё тот же неутомимый Джузеппе Поджи в рамках программы «облагораживания» новой столицы Италии. Идея была гениальной: проложить по холму живописную зелёную дорогу Viale dei Colli и закончить её гигантской смотровой террасой, чтобы у каждого зрителя разом перехватывало дыхание от панорамы города.\n\nВ центре площади возвышается бронзовая копия «Давида» Микеланджело (плюс четыре фигуры с гробниц Медичи в Сан-Лоренцо у подножия — Утро, Вечер, День и Ночь). Считается, что статуи втащили сюда аж на девяти парах волов! А сзади стоит изящная лоджия в неоренессансном стиле, которую Поджи проектировал как бесплатный музей Микеланджело — но городская прагматичность победила, и вместо музея там почти сразу открылся ресторан с дорогим видом.","facts":["По дороге вверх или вниз обязательно загляните в Сад Роз (Giardino delle Rose, открыт бесплатно до темноты): он устроен на террасах того же XIX века, там растут сотни сортов роз, лимоны в терракотовых горшках и стоят смешные бронзовые скульптуры современного бельгийского автора Жан-Мишеля Фолона.","В январе закат во Флоренции наступает рано — около 17:00–17:15, зато воздух прозрачный, а солнце садится красиво прямо за Дуомо и Понте Веккьо.","Если ещё останутся силы, поднимитесь на 5 минут выше к романской базилике Сан-Миниато-аль-Монте (XI–XII вв.) — она одна из самых красивых в Италии и почти пустая."],"tip":"Возьмите с собой шарф и тёплую куртку: на холме в январе ощутимо ветренее, чем внизу, но когда загорается подсветка города — вы всё простите этому ветру."},"d4-1":{"arch":"Стиль: плотная средневековая городская застройка (XIII–XV вв.). Материалы: pietra forte, старые деревянные балки перекрытий, кованые решётки. Конструкция: узкая улица-коридор между каменными домами-башнями (case-torri) с толстыми нижними стенами и кронштейнами.","history":"Сразу за углом от вашей площади Синьории начинается одна из самых атмосферных средневековых улочек центра — Via della Condotta. Название происходит вовсе не от романтики, а от слова «condotta» — военный контракт! В XIV–XV веках здесь жили или подписывали договоры с наёмниками-кондотьерами, которые сражались за деньги Флоренции (горожане сами воевать не любили — это отвлекало от банковского учёта).\n\nОбратите внимание на узкие, похожие на крепостные колодцы, пропорции улицы: высокие каменные фасады из pietra forte с маленькими окнами и массивными деревянными воротами — это остатки средневековых домов-башен (case-torri), где на первом этаже держали лавку или склад, а выше спасались от уличных драк между кланами гвельфов и гибеллинов.","facts":["В переулках вдоль этой улицы до сих пор прячутся старейшие бумажные и переплётные мастерские с флорентийской мраморной бумагой.","Среди старинных камней нередко можно заметить странные крошечные арочные окошки на уровне пояса — знаменитые «винные окна» (buchette del vino), через которые аристократы в XVII веке во время чумы бесконтактно продавали горожанам вино прямо из своих погребов!","Улица соединяет район Синьории с бывшим зерновым рынком Орсанмикеле."],"tip":"Идеальная утренняя разминка в 09:00 — улицы ещё пустые, лавки только поднимают тяжёлые деревянные ставни, а свет красиво скользит по верхним этажам."},"d4-2":{"arch":"Стиль: высокое Возрождение / маньеризм (1547–1551, Джованни Баттиста дель Тассо). Материалы: pietra serena, pietra forte, бронза (копия кабана), полированный мрамор в «камне позора». Конструкция: открытая сводчатая лоджия с 12 арочными пролётами, опирающимися на спаренные пилястры с нишами; лёгкие парусные своды внутри.","history":"Перед вами элегантная крытая лоджия Нового рынка — Loggia del Mercato Nuovo, построенная в 1547–1551 годах архитектором Джованни Баттистой дель Тассо по заказу Козимо I Медичи. Изначально здесь продавали исключительно предметы роскоши — шёлк, парчу и золотые нити (соломенными шляпами и сувенирами рынок оброс уже в XIX веке). Архитектура невероятно изящна: ритмичные полукруглые арки, сдвоенные колонны с нишами для статуй и строгий антаблемент — классическая светлая палитра pietra serena и pietra forte.\n\nА теперь посмотрите под ноги в самом центре пола лоджии! Там вмонтирован странный круг из чёрного и белого мрамора, напоминающий колесо боевой повозки Флоренции (Carroccio). На самом деле это средневековый «камень позора» (Pietra dello Scandalo)! По старому флорентийскому закону банкротов, не сумевших расплатиться с кредиторами, под улюлюканье толпы трижды били голым задом об этот самый круг — после чего долг считался списанным, а человек официально «терял лицо» в городе. Вот такой суровый банковский комплаенс XVI века!","facts":["С южной стороны лоджии сидит бронзовый кабан «Porcellino» (копия работы Пьетро Такки 1634 года; оригинал — в музее Барджелло). Местная примета гласит: потрите ему блестящий пятачок и бросьте монетку прямо в пасть — если упадёт сквозь решётку вниз, вернётесь во Флоренцию!","Ежегодно из фонтана под кабаном достают тысячи евро — городские власти передают все деньги на благотворительность.","Пару лет назад сам кабан стал настолько популярным, что его пятачок блестит как чистое золото на фоне тёмной патины."],"tip":"Загляните утром, пока продавцы кожаных сумок не расстелили все прилавки — тогда идеально видно и «камень позора», и пропорции колонн."},"d4-3":{"arch":"Стиль: зрелая флорентийская готика (1337–1404, Франческо Таленти, Нери ди Фьораванте, Симоне Таленти). Материалы: pietra forte снаружи, каррарский мрамор и бронза в статуях ниш, витражи. Конструкция: уникальное трёхэтажное «здание-гибрид» — открытая нижняя лоджия (перекрытая мощными крестовыми сводами и позже заложенная красивыми трёхчастными окнами-трифорами) несла над собой два громадных этажа зернохранилища.","history":"Проходя по оживлённой улице Via dei Calzaiuoli, остановитесь у необычного высокого каменного здания, больше похожего на дворец, чем на церковь — это Орсанмикеле (Orsanmichele). Его история — идеальный гимн флорентийской практичности: сперва здесь была скромная часовня, потом в XIV веке построили открытый крытый рынок зерна, а этажами выше устроили муниципальные амбары, чтобы город не умер от голода при осаде. Потом в одном из пролётов случилось «чудо» (икона Богоматери начала исцелять), торговцев выгнали, арки первого этажа застеклили роскошными готическими окнами (трифорами) и превратили первый этаж в главный храм могущественных городских гильдий (Arti) — отсюда и причудливый прямоугольный «коробчатый» вид здания.\n\nОбязательно обойдите здание по периметру — это настоящий учебник по переходу от готики к Ренессансу! Каждая богатая гильдия (шерстяники, банкиры, судьи, врачи, каменщики, кузнецы) получила по одной наружной нише и наняла лучших скульпторов города, чтобы похвастаться богатством. Здесь стоят копии (оригиналы берегут на верхнем этаже!) знаменитого «Святого Георгия» Донателло (1417), «Святого Иоанна Крестителя» Гиберти (1414) — первой монументальной бронзовой статуи Ренессанса — и выразительной группы «Уверение Фомы» Андреа дель Верроккьо (1467–1483).","facts":["Внутри церкви (если открыта, вход бесплатный) стоит невероятный мраморный табернакль Андреа Орканьи (1359) из белого мрамора, цветной мозаики и стекла, построенный на пожертвования выживших после страшной Чёрной смерти 1348 года.","Внимательно посмотрите на углы здания на уровне второго этажа — видны специальные каменные желоба/дыры, через которые во время осады мешки с зерном сбрасывали вниз прямо на телеги!","Напротив здания возвышается здание старинной гильдии шерстяников (Arte della Lana), соединённое с Орсанмикеле крытым каменным переходом."],"tip":"Полюбуйтесь ажурным мраморным переплетом окон на первом этаже — такой тонкой резной работы в готическом камне во Флоренции почти больше нет."},"d4-4":{"arch":"Стиль: средневековая городская крепостная башня (XI–XII вв., Торре делла Пальяцца). Материалы: крупная нерегулярная кладка из грубого камня и pietra forte. Конструкция: узкая вертикальная призма-донжон высотой около 54 м, практически без окон внизу, с крошечными прорезями-бойницами.","history":"Сверните на тихую улочку и сделайте глубокий вдох: перед вами крошечная площадь Сант-Элизабет (Piazza di Sant'Elisabetta) — оазис абсолютной тишины всего в ста метрах от толпы у Дуомо. Главный герой здесь — суровая средневековая башня Торре делла Пальяцца (Torre della Pagliazza), старейшее сохранившееся жилое/крепостное здание во всей Флоренции! Построена она, вероятно, на фундаментах старых римских терм (археологи нашли их остатки прямо под подвалом отеля Brunelleschi!).\n\nИмя «Pagliazza» переводится как «соломенная» — в Средневековье башня служила женской тюрьмой, где заключённые спали на соломенных тюфяках (по другой версии, так называлась сама мера веса соломы). Сегодня внутри башни прячется роскошный бутик-отель и небольшой бесплатный музей в подвале, но снаружи старая грубая каменная кладка XI–XII веков всё ещё дышит суровой атмосферой родовых войн.","facts":["В XII–XIII веках во Флоренции стояло более 150 таких семейных башен высотой 50–70 метров — город напоминал каменный Манхэттен, пока власти не приказали «срезать» их до 29 метров, чтобы знать не сбрасывала камни друг на друга.","Торре делла Пальяцца — одна из редких уцелевших в почти полном росте (правда, сегодня она круглой формы — уникальная редкость для квадратной Флоренции!).","Отсюда буквально две минуты пешком до главного собора города."],"tip":"Сделайте снимок узкой площади с контрастом древней круглой башни и ярких оранжевых фасадов — отличная пауза перед грандиозным Дуомо."},"d4-5":{"arch":"Стиль: итальянская готика (тело собора, 1296, Арнольфо ди Камбио), раннее Возрождение (купол Брунеллески, 1420–1436), неоготика XIX в. (фасад, 1871–1887, Эмилио де Фабрис). Материалы: полихромный мрамор (белый из Каррары, зелёный из Прато, розовый из Мареммы), терракотовая черепица и кирпич в куполе, pietra serena внутри. Конструкция: восьмигранный двухскорлупный самонесущий купол пролётом 45,5 м без деревянной опалубки, с кирпичной кладкой «в ёлочку» (a spina di pesce) и каменными и железными цепями-стяжками.","history":"Вот он — абсолютный символ Флоренции и одно из величайших инженерных чудес человечества: кафедральный собор Санта-Мария-дель-Фьоре (Дуомо). Строили его с 1296 года по проекту Арнольфо ди Камбио так грандиозно, чтобы утереть нос соперницам — Пизе и Сиене. В итоге получилось колоссальное здание длиной 153 метра, способное вместить до 30 тысяч человек! Правда, к началу XV века возникла комичная проблема: собор достроили, оставив над средокрестием гигантскую круглую дыру диаметром 45,5 метра — и никто в Европе не знал, как её перекрыть. Лесов не хватало во всей Тоскане!\n\nТут на сцену вышел наш старый знакомый Филиппо Брунеллески (тот самый, что проиграл конкурс на двери баптистерия и уехал в Рим мерить античные своды). В 1420 году он выиграл конкурс, пообещав возвести купол **вообще без деревянной опалубки** — в воздухе! Чтобы доказать свою правоту скептикам, по легенде, он предложил поставить сырое яйцо вертикально: никто не смог, а Брунеллески слегка разбил донышко и поставил. Когда ему сказали «так и мы можем!», он ответил: «так же вы скажете и про мой купол, когда увидите, как я его построил!».\n\nА инженерное решение Брунеллески гениально до мурашек: он построил **два купола один внутри другого** (толстый внутренний несущий и лёгкий внешний, защищающий от дождя и ветра), соединил их мощными рёбрами и каменными кольцами-стяжками (работающими как обручи на винной бочке!), а кирпич клал хитрой спиральной кладкой «в ёлочку» (a spina di pesce), где вертикальные кирпичи запирали горизонтальные ряды, не давая сырому раствору сползти вниз! На строительство ушло 16 лет (1420–1436) и больше 4 миллионов кирпичей.","facts":["Взгляните на роскошный мраморный фасад собора: многие принимают его за древний, но на самом деле он построен только в 1871–1887 годах (архитектор Эмилио де Фабрис, стиль неоготика). Старый средневековый недоделанный фасад снесли ещё в 1587 году — и собор 300 лет стоял голым.","Внутри собор удивляет аскетичной готической строгостью — в нём почти нет пышных алтарей, зато в куполе пылает гигантская фреска «Страшный суд» Вазари и Цуккари (3 600 м²!).","Сразу слева от входа висит знаменитый нарисованный «конный памятник» наёмнику Джону Хоквуду (Паоло Уччелло, 1436): город пообещал кондотьеру бронзовую статую, а после его смерти сэкономил и просто нарисовал её на стене фреской!"],"tip":"Вход внутрь самого собора бесплатный (именно в буднюю среду с 10:15 — в воскресенье он закрыт!), очередь движется быстро. Только не забудьте прикрыть плечи и колени."},"d4-6":{"arch":"Стиль: суровая средневековая гражданская готика (1255, перестроен в 1332–1345). Материалы: грубо тёсанный песчаник pietra forte, каррарский мрамор и бронза в коллекции скульптуры. Конструкция: крепостной дворец-квадрат с внутренним двором, окружённым арками на восьмигранных колоннах, открытой наружной каменной лестницей и суровыми зубцами наверху (бывшая башня 57 м).","history":"Поздравляю, вы пришли в любимый музей всех, кто устал от толп и духоты в Уффици — Национальный музей Барджелло (Museo Nazionale del Bargello). Это одно из старейших общественных зданий города (1255 год): изначально здесь заседал «Капитан народа», потом подеста (верховный судья), а в XVI веке дворец превратили в штаб-квартиру начальника полиции («барджелло») и главную тюрьму города! В прекрасном внутреннем дворе, где сегодня фотографируют арки и гербы на стенах, раньше стояла виселица, и здесь же вешали заговорщиков (включая участников знаменитого заговора Пацци против Медичи в 1478 году).\n\nА сегодня внутри хранится лучшая в мире коллекция скульптуры итальянского Ренессанса! Это буквально «Уффици для скульптуры»: здесь стоит легендарный бронзовый «Давид» Донателло (ок. 1440) — первая со времён Античности обнажённая круглая статуя (и до чего же ироничный образ: задумчивый подросток в шляпе с цветочками и сапожках, небрежно ставящий ногу на отрубленную голову Голиафа!). Рядом — ранний мраморный «Вакх» 22-летнего Микеланджело (пьяный бог вина, слегка теряющий равновесие!), «Брут», мраморный тондо Питти, работы Челлини, Джамболоньи (его «Меркурий», будто летящий на дуновении ветра) и оригинальные конкурсные бронзовые панели Гиберти и Брунеллески 1401 года.","facts":["Второй этаж украшают сказочно яркие глазурованные терракотовые рельефы семьи делла Роббиа — в них синий цвет не тускнеет уже 500 лет.","На стенах двора вмурованы сотни каменных гербов всех подеста, правивших Флоренцией: если судья вёл себя честно, его герб оставляли; если брал взятки — сбивали молотком.","Очередей почти не бывает, залы просторные, скамеек много — это самый комфортный большой музей во всей Флоренции."],"tip":"Закладываем ровно 2 часа — обязательно спуститесь в зал Микеланджело на первом этаже и поднимитесь в зал Донателло на втором (там и оригинал «Святого Георгия» из Орсанмикеле!)."},"d4-7":{"arch":"Стиль: историческое городское кафе начала XX века (основано в 1929/1930 г.). Материалы: мраморные прилавки, плитка, латунь, фарфор. Конструкция: компактный сводчатый зал на первом этаже старого квартала Санта-Кроче.","history":"После двух часов среди мрамора и бронзы организму срочно требуется сахар, кофеин и перерыв для ног — и мы идём в легендарное кафе Vivoli! Это старейшая джелатерия Флоренции (основана в 1929–1930 годах семьёй Виволи, которая изначально просто продавала молоко и лёд, привозимый с Апеннин!).\n\nА в последние пару лет заведение стало мировым хитом из-за своего знаменитого «аффогато» (affogato al caffè): в хрустящую вафлю или стаканчик кладут густое сливочное мороженое и прямо при вас заливают обжигающе горячим свежесваренным эспрессо (некоторые берут с фисташковым или забайоне). Да, в очереди можно постоять минут 10–15 — но идёт она бодро, и десерт того стоит.","facts":["В отличие от туристических ловушек, в Vivoli до сих пор готовят джелато прямо на месте на заднем дворе без искусственных красителей и жиров.","Поскольку между Барджелло и Санта-Кроче у нас заложено целых 55 минут (13:25–14:20), здесь можно спокойно выпить кофе, взять десерт и перекусить панини или пастой в соседнем переулке.","Ищите вывеску на тихой улице Via Isola delle Stinche — это буквально 3 минуты ходьбы от музея Барджелло."],"tip":"Если не хотите стоять в очереди за аффогато — возьмите классическое рисовое (riso) или шоколадное джелато: это местная классика без лишнего ажиотажа."},"d4-8":{"arch":"Стиль: итальянская готика (интерьер 1294–1385, Арнольфо ди Камбио), неоготический фасад XIX в. (1857–1863, Николо Матас), раннее Возрождение (Капелла Пацци, Брунеллески). Материалы: pietra forte, белый и зелёный мрамор на фасаде, открытые деревянные стропильные фермы (capriate) в крыше. Конструкция: три широких нефа, разделённых восьмигранными колоннами; отказ от тяжёлых каменных сводов в пользу лёгкой деревянной крыши дал колоссальный объём при минимальных расходах.","history":"Вы выходите на широкую прямоугольную площадь Санта-Кроче — главную «спортивную арену» старой Флоренции! Поверните голову к огромному мраморному фасаду: это базилика Санта-Кроче (крупнейшая францисканская церковь в мире, заложена в 1294 году всё тем же Арнольфо ди Камбио). Помните историю про бедных монахов? Поскольку францисканцы давали обет бедности, в главном нефе они отказались от дорогих каменных сводов и перекрыли храм простой **открытой деревянной стропильной крышей** — отчего интерьер кажется невероятно широким, высоким и светлым, словно ангар для ангелов.\n\nНаружный мраморный фасад в духе готики — это, как и у Дуомо, реконструкция XIX века (1857–1863, архитектор Николо Матас). Причём посмотрите внимательно в самый верх треугольного фронтона: видите там… шестиконечную звезду Давида? Нет, это не оптический обман: архитектор Николо Матас был евреем и не мог быть похоронен внутри католической церкви, поэтому оставил себе скромный автограф на фасаде (похоронен он у самого порога с внешней стороны).\n\nНо главное сокровище — внутри. Санта-Кроче называют «Пантеоном итальянской славы»: здесь в мраморных гробницах и саркофагах лежат **Микеланджело Буонарроти**, **Галилео Галилей**, **Никколо Макьявелли**, композитор Джоаккино Россини и поэт Уго Фосколо! (А рядом стоит пустой кенотаф Данте Алигьери — родная Флоренция изгнала поэта, а потом столетиями безуспешно пыталась выпросить его тело обратно у Равенны). Обязательно загляните в капеллы Барди и Перуцци (справа от алтаря) — там сохранились гениальные фрески Джотто, и выйдите во внутренний двор в **Капеллу Пацци** — чистейший математический шедевр раннего Ренессанса работы Филиппо Брунеллески.","facts":["На самой площади каждый июнь проходит жестокий исторический футбол (Calcio Storico Fiorentino) — смесь регби, бокса и борьбы без особых правил, насыпают целый пляж песка прямо перед церковью.","В Капелле Пацци внутри посмотрите на купол из терракоты и серый контраст pietra serena на белой штукатурке — Брунеллески довёл геометрию круга и квадрата до идеального дзена.","В ноябре 1966 года во время Великого наводнения вода залила Санта-Кроче почти на 5 метров (страшно пострадало великое «Распятие» Чимабуэ — сегодня оно висит в ризнице как живой символ трагедии и реставрации)."],"tip":"Билет (~10–11 €) включает и базилику, и капеллы, и музей с Капеллой Пацци — не торопитесь и заложите полтора часа."},"d4-9":{"arch":"Стиль: ренессансный монастырь XV–XVI вв. Материалы: pietra serena, светлая штукатурка, черепица, дерево. Конструкция: двухъярусная открытая галерея (лоджия) с полукруглыми арками вокруг тихого внутреннего двора-клуатр (chiostro) бывшего монастыря Облате.","history":"Пора выдохнуть и полюбоваться секретной Флоренцией, о которой знают в основном местные студенты. Библиотека делле Облате (Biblioteca delle Oblate) спряталась в бывшем монастыре XIV века, основанном отцом Беатриче (той самой музы Данте!), всего в паре минут ходьбы от Дуомо.\n\nПоднимитесь на второй этаж (вход абсолютно бесплатный!) на открытую крытую ренессансную лоджию-террасу с кафе. Отсюда открывается один из самых близких и неожиданных видов на огромный черепичный купол Брунеллески — кажется, до него можно дотянуться рукой и потрогать белые мраморные рёбра! Сюда не возят автобусные группы, здесь тихо шелестят страницы учебников и слышен только перезвон колоколов.","facts":["По выходным и будням на террасе сидят студенты Флорентийского университета за ноутбуками с капучино по обычным «не-туристическим» ценам (~1,5–2,5 €).","Название «облате» означает благочестивых женщин, которые добровольно ухаживали за больными в соседней старейшей больнице города Santa Maria Nuova (действует с 1288 года!).","С нижнего этажа через стекло видны части старинного монастырского сада и археологические фрагменты."],"tip":"Просто скажите на входе «Caffè / Terrazza» — охранник махнёт в сторону лифта или лестницы на 2-й этаж. Идеальное место, чтобы поймать золотой час перед заходом солнца."},"d4-10":{"arch":"Стиль: эталон раннего Возрождения (1421–1460, Филиппо Брунеллески) + маньеризм (Новая ризница и Библиотека Лауренциана, Микеланджело). Материалы: pietra serena в ордере, светлая штукатурка, необработанный кирпич фасада (незавершённый). Конструкция: трёхнефная базилика с плоским кассетированным потолком над центральным нефом и парусными сводами над боковыми, идеальная перспективная сетка и пропорции 1:2:4.","history":"Финальная точка вашего маршрута — базилика Сан-Лоренцо, одна из старейших церквей Флоренции (первая церковь здесь освящена аж в 393 году святым Амвросием Медиоланским!). Долгое время она служила домашним приходским храмом и фамильным мавзолеем династии Медичи.\n\nПосмотрите на наружный фасад — видите голый, шершавый необработанный кирпич с рядами квадратных дырок (гнезда для деревянных лесов и крепежа мраморных плит)? Нет, облицовку не украли: в 1516 году сам Микеланджело выиграл конкурс и нарисовал грандиозный мраморный фасад с десятками статуй, но у папы Льва X Медичи внезапно кончились деньги (ушли на войны и политику) — и вот уже 500 лет величайший храм Медичи стоит «неодетым». Настоящий символ вечных итальянских долгостроев!\n\nЗато интерьер (перестроен с 1421 года Филиппо Брунеллески) — абсолютный гимн математическому разуму Ренессанса. Линии pietra serena на белых стенах образуют безупречную геометрическую решётку: арки, колонны, пилястры и квадратные плиты пола сходятся в одной точке перспективы прямо у алтаря. Внутри комплекса также прячутся Старая ризница Брунеллески, Новая ризница (Капелла Медичи) Микеланджело со знаменитыми скульптурами «Ночь», «День», «Утро» и «Вечер» и его же революционная лестница в Библиотеке Лауренциана, где ступени буквально «текут» вниз как каменная лава.","facts":["В потайном подвале под Новой ризницей (Stanza Segreta) Микеланджело в 1530 году два месяца прятался от гнева Медичи после падения Флорентийской республики — и от скуки при свете свечи изрисовал стены гениальными эскизами углём!","Прямо в полу перед главным алтарём лежит скромная геометрическая плита из цветного мрамора и порфира — это могила Козимо Старшего Медичи с лаконичным титулом «Отец отечества» (Pater Patriae).","В воскресенье базилика закрыта, поэтому логично завершить здесь прогулку именно в среду — потом всего 10 минут пешком домой на площадь Синьории!"],"tip":"Если надумаете спуститься в потайной подвал Микеланджело — билеты туда продают отдельно и сильно заранее, впускают крошечными группами по 4 человека на 15 минут."}};
+
+    const HOTEL = { lat: 43.76944, lng: 11.25611 };
+
+    // Real pedestrian walking geometries from OpenStreetMap (anchored at Piazza della Signoria)
+    const STREET_ROUTES = {"1":{"distance_km":5.97,"duration_min":80,"coords":[[43.76966,11.25623],[43.76975,11.25592],[43.76985,11.25544],[43.7694,11.25537],[43.76928,11.25571],[43.7694,11.25537],[43.76945,11.25514],[43.76949,11.25492],[43.76957,11.25458],[43.7696,11.25442],[43.76961,11.25438],[43.76981,11.2544],[43.76989,11.2544],[43.77021,11.25441],[43.77058,11.25442],[43.77089,11.25442],[43.77112,11.25443],[43.77112,11.25443],[43.77151,11.25444],[43.77151,11.25416],[43.77151,11.25444],[43.7719,11.25445],[43.77221,11.25445],[43.77241,11.25446],[43.77272,11.25446],[43.77275,11.25446],[43.77278,11.25445],[43.77282,11.25451],[43.7729,11.25461],[43.77289,11.25504],[43.773,11.25505],[43.773,11.25505],[43.77289,11.25504],[43.77289,11.25534],[43.77289,11.25539],[43.77284,11.25538],[43.77273,11.25538],[43.77272,11.25582],[43.77272,11.25585],[43.77278,11.25585],[43.77272,11.25585],[43.77272,11.25582],[43.77273,11.25538],[43.77284,11.25538],[43.77289,11.25539],[43.77315,11.2554],[43.77344,11.25541],[43.77346,11.25534],[43.77353,11.25538],[43.77355,11.25539],[43.77453,11.25574],[43.77463,11.25578],[43.77474,11.25583],[43.77477,11.25584],[43.77479,11.25585],[43.77486,11.2559],[43.77541,11.25629],[43.77543,11.2562],[43.77544,11.25617],[43.7756,11.25554],[43.77544,11.25617],[43.77543,11.2562],[43.77578,11.25647],[43.77597,11.25661],[43.77631,11.25688],[43.77673,11.25722],[43.77671,11.25729],[43.77669,11.25733],[43.77668,11.25736],[43.77657,11.25763],[43.77652,11.25777],[43.77635,11.25816],[43.77637,11.25817],[43.77635,11.25821],[43.77633,11.25826],[43.77629,11.25836],[43.7763,11.25837],[43.77574,11.25969],[43.77573,11.2597],[43.77623,11.2603],[43.77621,11.26033],[43.77624,11.26036],[43.77627,11.26039],[43.77668,11.26088],[43.77669,11.26089],[43.77671,11.26092],[43.77673,11.26094],[43.77661,11.26113],[43.77663,11.26116],[43.77692,11.26153],[43.77663,11.26116],[43.77661,11.26113],[43.77673,11.26094],[43.77671,11.26092],[43.77669,11.26089],[43.77668,11.26088],[43.77627,11.26039],[43.77624,11.26036],[43.77621,11.26033],[43.77623,11.2603],[43.77573,11.2597],[43.77574,11.25969],[43.7763,11.25837],[43.77629,11.25836],[43.77633,11.25826],[43.77635,11.25821],[43.77637,11.25817],[43.77635,11.25816],[43.77652,11.25777],[43.77657,11.25763],[43.77668,11.25736],[43.77669,11.25733],[43.77671,11.25729],[43.77673,11.25722],[43.77674,11.25721],[43.7771,11.25619],[43.77708,11.25617],[43.77708,11.25615],[43.77656,11.25578],[43.77634,11.25565],[43.77646,11.2554],[43.77662,11.25511],[43.7766,11.2551],[43.77673,11.25487],[43.77672,11.25486],[43.77656,11.25449],[43.77655,11.25449],[43.77656,11.25446],[43.77654,11.25439],[43.77676,11.25399],[43.77667,11.2538],[43.77671,11.25376],[43.77678,11.25369],[43.77674,11.25361],[43.77678,11.25357],[43.77677,11.25356],[43.77677,11.25354],[43.77675,11.25351],[43.77672,11.25345],[43.77669,11.25338],[43.77667,11.25333],[43.77669,11.25338],[43.77655,11.25351],[43.77656,11.25354],[43.77648,11.25362],[43.77643,11.25366],[43.77639,11.25356],[43.77634,11.25346],[43.77634,11.25345],[43.77632,11.25342],[43.77628,11.25346],[43.77626,11.25348],[43.77623,11.25352],[43.77604,11.25311],[43.77598,11.25316],[43.77553,11.25357],[43.77551,11.25354],[43.77551,11.25353],[43.7755,11.25352],[43.7754,11.25337],[43.77537,11.25332],[43.7753,11.25322],[43.77523,11.25313],[43.7752,11.25309],[43.77517,11.25303],[43.77513,11.25298],[43.77512,11.25298],[43.77512,11.25299],[43.77509,11.25302],[43.77508,11.253],[43.77491,11.25315],[43.77491,11.25315],[43.77472,11.25287],[43.77472,11.25288],[43.77471,11.25286],[43.77432,11.25317],[43.7742,11.25321],[43.77399,11.25316],[43.77372,11.2531],[43.77349,11.25304],[43.77343,11.25303],[43.77343,11.25282],[43.77342,11.2528],[43.77342,11.25275],[43.77321,11.25276],[43.7732,11.25266],[43.7732,11.25266],[43.77315,11.25267],[43.77316,11.25258],[43.77316,11.25243],[43.77315,11.25243],[43.77312,11.25243],[43.77279,11.25245],[43.77279,11.25229],[43.77275,11.25229],[43.77273,11.25229],[43.77273,11.25227],[43.77271,11.25227],[43.77271,11.25222],[43.77271,11.25219],[43.77233,11.25217],[43.77227,11.25217],[43.77225,11.25217],[43.77225,11.25216],[43.77225,11.252],[43.77227,11.25177],[43.77225,11.252],[43.77225,11.25216],[43.77223,11.25216],[43.77222,11.25215],[43.77222,11.25217],[43.77219,11.25217],[43.77181,11.25213],[43.77156,11.25212],[43.77155,11.25212],[43.77155,11.2521],[43.77152,11.2521],[43.77148,11.2521],[43.77148,11.25213],[43.77148,11.25213],[43.77128,11.25213],[43.77128,11.25212],[43.77128,11.25195],[43.77121,11.25195],[43.77121,11.2519],[43.7712,11.2517],[43.77119,11.2517],[43.77119,11.2517],[43.7712,11.2517],[43.7712,11.25159],[43.77128,11.25159],[43.77127,11.25142],[43.77127,11.25141],[43.77146,11.25141],[43.77145,11.25136],[43.77143,11.2513],[43.77144,11.25128],[43.77139,11.25091],[43.77136,11.25073],[43.77121,11.24978],[43.77117,11.24957],[43.77118,11.24955],[43.77118,11.24954],[43.77116,11.24938],[43.77117,11.24937],[43.77103,11.24844],[43.77099,11.2482],[43.77102,11.24814],[43.77104,11.2481],[43.77105,11.24808],[43.77105,11.24808],[43.77106,11.24809],[43.77107,11.24806],[43.77108,11.24804],[43.77108,11.24803],[43.77117,11.24784],[43.77118,11.24785],[43.7712,11.24781],[43.77121,11.24779],[43.77121,11.24778],[43.77119,11.24765],[43.77118,11.24759],[43.77119,11.24758],[43.77163,11.24691],[43.77182,11.24662],[43.77183,11.24662],[43.77196,11.24643],[43.77197,11.24642],[43.77198,11.24641],[43.77224,11.24604],[43.77239,11.24582],[43.77224,11.24604],[43.77198,11.24641],[43.77313,11.24767],[43.77313,11.24768],[43.77314,11.2477],[43.77316,11.24772],[43.77317,11.2477],[43.77363,11.24821],[43.77366,11.24818],[43.77367,11.24821],[43.77371,11.24825],[43.77402,11.24782],[43.77408,11.24772],[43.77415,11.24762],[43.77408,11.24772],[43.77402,11.24782],[43.77371,11.24825],[43.77363,11.24836],[43.7733,11.24882],[43.77329,11.24884],[43.77329,11.24889],[43.77328,11.24902],[43.7736,11.24911],[43.77388,11.24917],[43.77392,11.24919],[43.77396,11.24922],[43.77399,11.24925],[43.77401,11.24929],[43.77403,11.24933],[43.77404,11.24937],[43.77405,11.24941],[43.77405,11.24946],[43.77405,11.24951],[43.77405,11.24955],[43.77405,11.24958],[43.77404,11.24962],[43.77404,11.24964],[43.77402,11.24969],[43.77401,11.24972],[43.7742,11.24993],[43.7742,11.24993],[43.77467,11.24986],[43.77466,11.24982],[43.77467,11.24986],[43.77468,11.2499],[43.7747,11.25],[43.77463,11.2501],[43.7746,11.25015],[43.7746,11.25016],[43.77455,11.25024],[43.77455,11.25023],[43.77452,11.25026],[43.77454,11.25029],[43.77455,11.25034],[43.77455,11.25043],[43.77454,11.25043],[43.77452,11.25047],[43.77405,11.25119],[43.77399,11.25127],[43.77397,11.25131],[43.77396,11.25133],[43.77394,11.25135],[43.77358,11.252],[43.77355,11.25205],[43.77347,11.25231],[43.77346,11.25234],[43.77347,11.25255],[43.77342,11.25255],[43.77337,11.25255],[43.77337,11.25264],[43.7732,11.25266],[43.77321,11.25276],[43.77321,11.25282],[43.77318,11.25282],[43.77316,11.25283],[43.7731,11.25284],[43.77296,11.25286],[43.77281,11.25287],[43.7728,11.2529],[43.77278,11.2535],[43.77274,11.2535],[43.7727,11.2535],[43.7727,11.25356],[43.7727,11.25361],[43.77221,11.2536],[43.77191,11.25359],[43.77191,11.25364],[43.7719,11.25364],[43.7719,11.25401],[43.77151,11.25401],[43.77112,11.25401],[43.77112,11.25436],[43.77112,11.25436],[43.77112,11.25443],[43.77089,11.25442],[43.77089,11.25446],[43.77084,11.25446],[43.77061,11.25448],[43.77059,11.25447],[43.77059,11.25477],[43.77057,11.25529],[43.77021,11.25528],[43.77001,11.25527],[43.77,11.25528],[43.76989,11.2553],[43.76985,11.25544],[43.76975,11.25592],[43.76966,11.25623]],"legs":[{"dist_m":148,"dur_s":119},{"dist_m":347,"dur_s":278},{"dist_m":228,"dur_s":182},{"dist_m":103,"dur_s":84},{"dist_m":424,"dur_s":343},{"dist_m":674,"dur_s":539},{"dist_m":875,"dur_s":700},{"dist_m":37,"dur_s":30},{"dist_m":661,"dur_s":529},{"dist_m":188,"dur_s":151},{"dist_m":577,"dur_s":463},{"dist_m":386,"dur_s":308},{"dist_m":357,"dur_s":285},{"dist_m":963,"dur_s":770}]},"2":{"distance_km":1.27,"duration_min":17,"coords":[[43.76966,11.25623],[43.76975,11.25592],[43.76985,11.25544],[43.76989,11.2553],[43.77,11.25528],[43.77001,11.25527],[43.77021,11.25528],[43.77057,11.25529],[43.77059,11.25477],[43.77067,11.25477],[43.77069,11.25477],[43.77088,11.25477],[43.77088,11.25469],[43.77088,11.25459],[43.77089,11.25446],[43.77089,11.25442],[43.77112,11.25443],[43.77112,11.25436],[43.77112,11.25436],[43.77112,11.25401],[43.77151,11.25401],[43.7719,11.25401],[43.7719,11.25364],[43.77191,11.25364],[43.77191,11.25359],[43.77221,11.2536],[43.7727,11.25361],[43.7727,11.25356],[43.7727,11.2535],[43.77274,11.2535],[43.77278,11.2535],[43.7728,11.2529],[43.77281,11.25287],[43.77296,11.25286],[43.7731,11.25284],[43.77316,11.25283],[43.77318,11.25282],[43.77321,11.25282],[43.77321,11.25276],[43.7732,11.25266],[43.77337,11.25264],[43.77337,11.25255],[43.77342,11.25255],[43.77347,11.25255],[43.77346,11.25234],[43.77347,11.25231],[43.77355,11.25205],[43.77358,11.252],[43.77394,11.25135],[43.77396,11.25133],[43.77397,11.25131],[43.77399,11.25127],[43.77405,11.25119],[43.77452,11.25047],[43.77454,11.25043],[43.77455,11.25043],[43.77455,11.25034],[43.77454,11.25029],[43.77462,11.25013],[43.77468,11.25005],[43.77469,11.25005],[43.77476,11.24996],[43.77483,11.24991],[43.77507,11.24977],[43.77518,11.2497],[43.77569,11.24944],[43.77572,11.24943],[43.77621,11.24919],[43.77626,11.24909],[43.77614,11.24866],[43.77624,11.24861],[43.77627,11.24857],[43.77628,11.24854],[43.77629,11.24842],[43.77622,11.24815],[43.77642,11.24806],[43.77643,11.24804],[43.77647,11.24803],[43.77643,11.24784],[43.77641,11.24779]],"legs":[{"dist_m":1273,"dur_s":1018}]},"3":{"distance_km":4.68,"duration_min":63,"coords":[[43.76966,11.25623],[43.76975,11.25592],[43.76985,11.25544],[43.7694,11.25537],[43.76922,11.25586],[43.76918,11.25585],[43.76918,11.25581],[43.76908,11.25575],[43.76906,11.25575],[43.76906,11.25576],[43.76854,11.25551],[43.76855,11.25546],[43.76831,11.25535],[43.76786,11.25515],[43.76783,11.25527],[43.76776,11.25525],[43.76774,11.25524],[43.76772,11.25535],[43.76769,11.25547],[43.76768,11.25549],[43.76766,11.25557],[43.76768,11.25557],[43.76767,11.25563],[43.76761,11.25578],[43.76767,11.25563],[43.76768,11.25557],[43.76766,11.25557],[43.76764,11.25556],[43.76769,11.25544],[43.76771,11.2553],[43.76773,11.25523],[43.76775,11.25516],[43.76777,11.25509],[43.76779,11.25502],[43.76794,11.25477],[43.76796,11.2547],[43.76797,11.25466],[43.76842,11.2535],[43.76843,11.25348],[43.76841,11.25347],[43.768,11.25316],[43.7676,11.25287],[43.76752,11.25281],[43.76753,11.25278],[43.76747,11.25273],[43.76739,11.25267],[43.76737,11.25264],[43.7672,11.25236],[43.76717,11.25227],[43.76714,11.25221],[43.76712,11.25217],[43.76702,11.25193],[43.76683,11.2515],[43.76671,11.25122],[43.76663,11.25108],[43.76658,11.25098],[43.76652,11.25089],[43.76651,11.25088],[43.76648,11.25084],[43.76645,11.25081],[43.76638,11.25075],[43.76635,11.25073],[43.76633,11.2507],[43.76631,11.25068],[43.76623,11.25054],[43.76613,11.25035],[43.76611,11.25037],[43.76608,11.25039],[43.76606,11.25034],[43.76604,11.25036],[43.76596,11.25042],[43.7659,11.25045],[43.76585,11.25046],[43.7658,11.25046],[43.76576,11.25045],[43.76572,11.25042],[43.76568,11.25038],[43.76559,11.25028],[43.76554,11.25022],[43.76548,11.25015],[43.76545,11.25012],[43.76542,11.25007],[43.76538,11.24999],[43.76534,11.24989],[43.76528,11.24994],[43.76526,11.24995],[43.76516,11.25004],[43.76526,11.24995],[43.76528,11.24994],[43.76534,11.24989],[43.76538,11.24999],[43.76542,11.25007],[43.76545,11.25012],[43.76548,11.25015],[43.76554,11.25022],[43.76559,11.25028],[43.76568,11.25038],[43.76572,11.25042],[43.76576,11.25045],[43.7658,11.25046],[43.76585,11.25046],[43.7659,11.25045],[43.76596,11.25042],[43.76604,11.25036],[43.76606,11.25034],[43.76608,11.25039],[43.76611,11.25037],[43.76613,11.25035],[43.76623,11.25054],[43.76631,11.25068],[43.76633,11.2507],[43.76635,11.25073],[43.76638,11.25075],[43.76645,11.25081],[43.76648,11.25084],[43.76651,11.25088],[43.76652,11.25089],[43.76658,11.25098],[43.76663,11.25108],[43.76671,11.25122],[43.76683,11.2515],[43.76702,11.25193],[43.76712,11.25217],[43.76714,11.25221],[43.76717,11.25227],[43.76715,11.2523],[43.76719,11.25237],[43.76728,11.25256],[43.76733,11.25266],[43.76731,11.25277],[43.7673,11.25284],[43.76729,11.25298],[43.76712,11.25363],[43.76699,11.25407],[43.76699,11.25411],[43.76698,11.25422],[43.76697,11.25423],[43.76699,11.25424],[43.76698,11.25432],[43.76687,11.25462],[43.76691,11.25464],[43.76696,11.25468],[43.76689,11.25484],[43.76682,11.25503],[43.76667,11.25544],[43.76637,11.25624],[43.76604,11.25711],[43.76571,11.25797],[43.76561,11.25824],[43.7656,11.25828],[43.7656,11.25831],[43.76559,11.25833],[43.76559,11.25834],[43.7656,11.25835],[43.76561,11.25836],[43.76561,11.25837],[43.76562,11.25837],[43.7656,11.25846],[43.76621,11.25874],[43.7656,11.25846],[43.76559,11.25853],[43.76558,11.25853],[43.76557,11.25853],[43.76556,11.25853],[43.76555,11.25854],[43.76554,11.25855],[43.76551,11.2586],[43.7655,11.25863],[43.76548,11.25886],[43.76546,11.25908],[43.76542,11.25907],[43.76537,11.25907],[43.76533,11.25945],[43.76533,11.25952],[43.76532,11.25958],[43.76524,11.26038],[43.76521,11.26068],[43.76521,11.2607],[43.7652,11.26076],[43.7652,11.26082],[43.76496,11.26078],[43.76492,11.26108],[43.76481,11.26104],[43.76481,11.26101],[43.76451,11.26091],[43.76446,11.26088],[43.76441,11.26101],[43.7644,11.26104],[43.76438,11.26111],[43.76436,11.26114],[43.76434,11.26117],[43.7643,11.26123],[43.76428,11.26127],[43.76425,11.26131],[43.7642,11.26134],[43.76407,11.26139],[43.76392,11.26148],[43.76377,11.2616],[43.76376,11.26162],[43.76368,11.26166],[43.76359,11.26171],[43.76348,11.26179],[43.76345,11.26181],[43.76318,11.26201],[43.76291,11.26225],[43.76288,11.26228],[43.76299,11.2623],[43.76299,11.26234],[43.76299,11.26239],[43.76304,11.26242],[43.76304,11.26243],[43.76305,11.26241],[43.76304,11.26237],[43.763,11.26236],[43.76298,11.26236],[43.76294,11.26237],[43.76287,11.26245],[43.7628,11.26256],[43.76274,11.26268],[43.76277,11.2628],[43.76281,11.26287],[43.76275,11.26305],[43.76276,11.26313],[43.76289,11.26311],[43.76303,11.26304],[43.76304,11.26306],[43.7631,11.26325],[43.76318,11.26325],[43.76327,11.26336],[43.76331,11.26342],[43.76334,11.2635],[43.76333,11.26362],[43.76335,11.26363],[43.7634,11.26366],[43.76343,11.26369],[43.76345,11.26375],[43.76344,11.26378],[43.76343,11.2638],[43.7634,11.26382],[43.76342,11.26386],[43.76343,11.2639],[43.76344,11.26395],[43.76345,11.26402],[43.76345,11.2641],[43.76345,11.26418],[43.76342,11.26422],[43.76337,11.26426],[43.7633,11.26439],[43.76327,11.26449],[43.7632,11.26476],[43.76313,11.26513],[43.76311,11.26512],[43.7631,11.26512],[43.76284,11.26515],[43.76277,11.26513],[43.76284,11.26515],[43.7631,11.26512],[43.76311,11.26512],[43.76313,11.26513],[43.7632,11.26476],[43.76327,11.26449],[43.7633,11.26439],[43.76337,11.26426],[43.76342,11.26422],[43.76345,11.26418],[43.76345,11.2641],[43.76345,11.26402],[43.76344,11.26395],[43.76343,11.2639],[43.76342,11.26386],[43.7634,11.26382],[43.76343,11.2638],[43.76344,11.26378],[43.76345,11.26375],[43.76343,11.26369],[43.7634,11.26366],[43.76335,11.26363],[43.76333,11.26362],[43.76334,11.2635],[43.76331,11.26342],[43.76327,11.26336],[43.76318,11.26325],[43.7631,11.26325],[43.76304,11.26306],[43.76303,11.26304],[43.76289,11.26311],[43.76276,11.26313],[43.76275,11.26305],[43.76281,11.26287],[43.76277,11.2628],[43.76274,11.26268],[43.7628,11.26256],[43.76287,11.26245],[43.76294,11.26237],[43.76298,11.26236],[43.763,11.26236],[43.76304,11.26237],[43.76305,11.26241],[43.76304,11.26243],[43.76304,11.26242],[43.76299,11.26239],[43.76299,11.26234],[43.76299,11.2623],[43.76288,11.26228],[43.76291,11.26225],[43.76318,11.26201],[43.76345,11.26181],[43.76348,11.26179],[43.76359,11.26171],[43.76368,11.26166],[43.76376,11.26162],[43.76377,11.2616],[43.76392,11.26148],[43.76407,11.26139],[43.7642,11.26134],[43.76425,11.26131],[43.76428,11.26127],[43.7643,11.26123],[43.76434,11.26117],[43.76436,11.26114],[43.76438,11.26111],[43.7644,11.26104],[43.76441,11.26101],[43.76446,11.26088],[43.76451,11.26091],[43.76481,11.26101],[43.76481,11.26104],[43.76492,11.26108],[43.76496,11.26078],[43.7652,11.26082],[43.7652,11.26076],[43.76521,11.2607],[43.76521,11.26068],[43.76524,11.26038],[43.76532,11.25958],[43.76533,11.25952],[43.76533,11.25945],[43.76537,11.25907],[43.76542,11.25907],[43.76546,11.25908],[43.76548,11.25886],[43.7655,11.25863],[43.76551,11.2586],[43.76554,11.25855],[43.76555,11.25854],[43.76556,11.25853],[43.76557,11.25853],[43.76558,11.25853],[43.76559,11.25853],[43.76678,11.25908],[43.76679,11.25908],[43.7668,11.2591],[43.7668,11.25911],[43.7668,11.25914],[43.76685,11.25915],[43.76689,11.25916],[43.7669,11.25909],[43.76693,11.2591],[43.76725,11.25925],[43.76727,11.25928],[43.76746,11.25936],[43.76762,11.25943],[43.76763,11.25939],[43.76764,11.25932],[43.76769,11.25934],[43.7677,11.25935],[43.76788,11.25894],[43.76798,11.25873],[43.76802,11.25865],[43.76805,11.25856],[43.76807,11.25849],[43.76808,11.2585],[43.76814,11.25854],[43.76826,11.25862],[43.76839,11.2587],[43.7684,11.25868],[43.7685,11.25834],[43.76851,11.25833],[43.76852,11.2583],[43.76853,11.25826],[43.76855,11.25821],[43.76866,11.25794],[43.76876,11.25765],[43.76883,11.25742],[43.7689,11.25726],[43.76893,11.2572],[43.76893,11.2572],[43.76893,11.25719],[43.76897,11.25722],[43.76912,11.25735],[43.76941,11.25752],[43.76942,11.25752],[43.76943,11.2575],[43.76944,11.25751],[43.76944,11.25748],[43.76944,11.25745],[43.76946,11.25745],[43.76953,11.25687],[43.76955,11.2566],[43.76956,11.25656],[43.76956,11.25654],[43.76966,11.25623]],"legs":[{"dist_m":279,"dur_s":224},{"dist_m":123,"dur_s":98},{"dist_m":266,"dur_s":212},{"dist_m":452,"dur_s":361},{"dist_m":961,"dur_s":768},{"dist_m":995,"dur_s":812},{"dist_m":1608,"dur_s":1304}]},"4":{"distance_km":3.68,"duration_min":49,"coords":[[43.76966,11.25623],[43.76975,11.25592],[43.76997,11.2561],[43.76998,11.2561],[43.77021,11.2561],[43.77021,11.25629],[43.77021,11.2561],[43.77021,11.25584],[43.77021,11.25539],[43.77021,11.25528],[43.77021,11.25474],[43.77021,11.25446],[43.77021,11.25441],[43.76999,11.25441],[43.77021,11.25441],[43.77021,11.25446],[43.77021,11.25474],[43.7703,11.25476],[43.77059,11.25477],[43.77058,11.25504],[43.77057,11.25529],[43.7706,11.25529],[43.77086,11.2553],[43.77124,11.25532],[43.77147,11.25533],[43.77151,11.25533],[43.77151,11.25558],[43.77151,11.25566],[43.7715,11.2557],[43.77149,11.25609],[43.7715,11.25609],[43.7717,11.25609],[43.77179,11.25608],[43.7718,11.25608],[43.77199,11.25607],[43.7722,11.25607],[43.7722,11.25619],[43.77219,11.25631],[43.77216,11.25656],[43.77215,11.25663],[43.77213,11.25681],[43.77217,11.2568],[43.77223,11.2568],[43.77229,11.25679],[43.77232,11.2568],[43.77244,11.2568],[43.77247,11.2568],[43.77258,11.2568],[43.77259,11.2568],[43.77261,11.25681],[43.7727,11.25656],[43.77293,11.25656],[43.77293,11.25656],[43.7727,11.25656],[43.77261,11.25681],[43.77259,11.2568],[43.77258,11.25733],[43.77249,11.25733],[43.77245,11.25739],[43.77243,11.25746],[43.7724,11.25751],[43.77236,11.25753],[43.77236,11.25756],[43.77235,11.25769],[43.77235,11.25782],[43.77197,11.25786],[43.77177,11.25788],[43.77169,11.25788],[43.77152,11.25789],[43.7715,11.25789],[43.77149,11.25789],[43.77148,11.25789],[43.77145,11.25789],[43.77123,11.25791],[43.77092,11.25787],[43.77091,11.25787],[43.77089,11.25787],[43.77078,11.25785],[43.77051,11.25778],[43.7705,11.25782],[43.7705,11.25784],[43.77043,11.25782],[43.77029,11.25778],[43.77022,11.25776],[43.77021,11.2579],[43.77021,11.25792],[43.7702,11.25796],[43.7702,11.25809],[43.77019,11.25821],[43.77019,11.25863],[43.77019,11.25867],[43.77019,11.25868],[43.7702,11.25871],[43.7702,11.25907],[43.7702,11.25927],[43.77019,11.25946],[43.77016,11.25984],[43.77014,11.26003],[43.77013,11.26009],[43.77006,11.26026],[43.77005,11.26025],[43.77004,11.26028],[43.76999,11.26023],[43.77004,11.26028],[43.76998,11.26038],[43.76997,11.26037],[43.76997,11.26038],[43.76969,11.26097],[43.76966,11.26103],[43.76939,11.26083],[43.76939,11.26083],[43.76938,11.26082],[43.76937,11.26085],[43.76936,11.26087],[43.76934,11.26093],[43.76921,11.26137],[43.7692,11.2614],[43.76919,11.26142],[43.76898,11.26222],[43.76893,11.26243],[43.76891,11.26242],[43.76885,11.26237],[43.76884,11.2624],[43.76864,11.26289],[43.76884,11.2624],[43.76885,11.26237],[43.76891,11.26242],[43.76893,11.26243],[43.76898,11.26222],[43.76898,11.26222],[43.76964,11.26257],[43.76964,11.26257],[43.76984,11.26192],[43.76985,11.26192],[43.76986,11.26192],[43.76987,11.26188],[43.7701,11.26205],[43.77011,11.26202],[43.77011,11.26199],[43.77019,11.26162],[43.7702,11.26157],[43.77018,11.26156],[43.7702,11.2615],[43.77021,11.26143],[43.77023,11.26143],[43.7703,11.26107],[43.77039,11.26061],[43.77039,11.26059],[43.77041,11.2606],[43.77042,11.26061],[43.77042,11.26063],[43.77066,11.26082],[43.77088,11.26103],[43.77089,11.26104],[43.77089,11.26105],[43.77111,11.26125],[43.77116,11.2613],[43.77123,11.26135],[43.7713,11.26138],[43.7713,11.26137],[43.77131,11.26138],[43.77138,11.26141],[43.77148,11.26145],[43.77148,11.26159],[43.7715,11.2616],[43.7715,11.26161],[43.77176,11.26176],[43.77177,11.26177],[43.77179,11.26178],[43.77181,11.2618],[43.77197,11.26158],[43.77199,11.26157],[43.77203,11.2615],[43.77257,11.26058],[43.7726,11.26052],[43.77262,11.2605],[43.77263,11.26051],[43.77264,11.26048],[43.77266,11.26046],[43.77264,11.26044],[43.77266,11.26041],[43.77289,11.26002],[43.77292,11.25995],[43.77311,11.25966],[43.77317,11.25957],[43.77322,11.25949],[43.77329,11.25934],[43.77331,11.25931],[43.77355,11.25888],[43.77386,11.25835],[43.77398,11.25813],[43.7741,11.25793],[43.77409,11.25792],[43.77412,11.25788],[43.77413,11.25784],[43.77412,11.25783],[43.77428,11.25733],[43.77445,11.25681],[43.77447,11.25676],[43.77448,11.25672],[43.77474,11.25592],[43.77475,11.2559],[43.77477,11.25584],[43.7748,11.25576],[43.77501,11.25515],[43.77501,11.25513],[43.77501,11.2551],[43.77474,11.25501],[43.7746,11.25496],[43.77459,11.25495],[43.77458,11.25498],[43.77441,11.25492],[43.77419,11.25484],[43.77409,11.2548],[43.77383,11.25466],[43.77369,11.2546],[43.77363,11.25457],[43.7735,11.25454],[43.7735,11.25454],[43.77349,11.25488],[43.77344,11.25528],[43.77344,11.25532],[43.77346,11.25534],[43.77344,11.25541],[43.77315,11.2554],[43.77289,11.25539],[43.77284,11.25538],[43.77273,11.25538],[43.77262,11.25537],[43.7725,11.25537],[43.77224,11.25536],[43.77222,11.25536],[43.77218,11.25536],[43.77155,11.25533],[43.77152,11.25533],[43.77151,11.25533],[43.77147,11.25533],[43.77124,11.25532],[43.77086,11.2553],[43.7706,11.25529],[43.77057,11.25529],[43.77021,11.25528],[43.77001,11.25527],[43.77,11.25528],[43.76989,11.2553],[43.76985,11.25544],[43.76975,11.25592],[43.76966,11.25623]],"legs":[{"dist_m":98,"dur_s":78},{"dist_m":176,"dur_s":141},{"dist_m":115,"dur_s":92},{"dist_m":220,"dur_s":176},{"dist_m":206,"dur_s":165},{"dist_m":367,"dur_s":296},{"dist_m":238,"dur_s":190},{"dist_m":313,"dur_s":250},{"dist_m":331,"dur_s":264},{"dist_m":924,"dur_s":739},{"dist_m":694,"dur_s":555}]}};
+
+    // Balanced 17–20 Jan 2027 itinerary anchored at Piazza della Signoria
+    const STOPS = [
+      // DAY 1 — Sunday, Jan 17, 2027 (Start 09:00 from Piazza della Signoria — 0 heavy museums!)
+      {
+        id: 'd1-1', day: 1, order: 1, time: '09:00–09:20',
+        name: 'Площадь Синьории и Палаццо Веккьо',
+        priority: 'Обязательно', isMuseum: false,
+        lat: 43.76944, lng: 11.25611,
+        desc: 'Ваша база проживания! Главная площадь с копией «Давида», фонтаном Нептуна, бесплатной газированной водой за углом и музеем (18 €).',
+        hours: '🏠 Старт и финиш каждого дня · Утром здесь почти нет толп',
+        url: '', linkLabel: ''
+      },
+      {
+        id: 'd1-2', day: 1, order: 2, time: '09:20–09:40',
+        name: 'Лоджия деи Ланци',
+        priority: 'Высокий', isMuseum: false,
+        lat: 43.76920, lng: 11.25566,
+        desc: 'Крытая галерея с бесплатным доступом к подлинным скульптурам, включая бронзового «Персея».',
+        hours: 'В 20 метрах от вашего жилья · Бесплатно',
+        url: '', linkLabel: ''
+      },
+      {
+        id: 'd1-3', day: 1, order: 3, time: '09:50–10:15',
+        name: 'Площадь Республики',
+        priority: 'Высокий', isMuseum: false,
+        lat: 43.77147, lng: 11.25416,
+        desc: 'Древняя и парадная площадь на месте античного форума с каруселью и кафе; эспрессо у стойки — около 1,5 €.',
+        hours: 'Утренний кофе по дороге к Дуомо',
+        url: '', linkLabel: ''
+      },
+      {
+        id: 'd1-4', day: 1, order: 4, time: '10:20–10:55',
+        name: 'Баптистерий Сан-Джованни',
+        priority: 'Высокий', isMuseum: false,
+        lat: 43.77306, lng: 11.25500,
+        desc: 'Старейшее здание центра с «Вратами рая»; мозаичный купол на реставрации примерно до 2028 года.',
+        hours: 'Вс 8:30–19:30 (единый билет Дуомо 30 €)',
+        url: 'https://tickets.duomo.firenze.it/en/store#/en/support/prices', linkLabel: 'Билеты Дуомо'
+      },
+      {
+        id: 'd1-5', day: 1, order: 5, time: '11:00–11:50',
+        name: 'Колокольня Джотто',
+        priority: 'Высокий', isMuseum: false,
+        lat: 43.77278, lng: 11.25583,
+        desc: '85-метровая мраморная башня (414 ступеней без лифта) с видом на купол вблизи.',
+        hours: 'Вс 8:15–18:45 · Подъём по желанию (физическая прогулка, не музей)',
+        url: 'https://tickets.duomo.firenze.it/en/store#/en/support/prices', linkLabel: 'Билеты Дуомо'
+      },
+      {
+        id: 'd1-6', day: 1, order: 6, time: '12:00–12:45',
+        name: 'Палаццо Медичи-Риккарди',
+        priority: 'Высокий', isMuseum: false,
+        lat: 43.77559, lng: 11.25554,
+        desc: 'Родовой дворец Медичи с яркой семейной капеллой (билет 10 €, выходной — среда).',
+        hours: 'Вс 9:00–19:00 · Камерный (~45 мин), перенесён со среды!',
+        url: 'https://www.palazzomediciriccardi.it/en/timetable-and-tickets/', linkLabel: 'Билеты Палаццо'
+      },
+      {
+        id: 'd1-7', day: 1, order: 7, time: '12:55–13:25',
+        name: 'Площадь Святейшего Благовещения и базилика',
+        priority: 'Средний', isMuseum: false,
+        lat: 43.77704, lng: 11.26135,
+        desc: 'Симметричная площадь с легендой об окне и нарядная базилика с бесплатным входом.',
+        hours: 'Вс открыта до 13:30 — успеваем до перерыва',
+        url: '', linkLabel: ''
+      },
+      {
+        id: 'd1-8', day: 1, order: 8, time: '13:40–14:50',
+        name: 'Центральный рынок Флоренции',
+        priority: 'Высокий', isMuseum: false,
+        lat: 43.77667, lng: 11.25333,
+        desc: 'Двухэтажный рынок и фудкорт с пастой, стейками и пиццей; есть бесплатный туалет.',
+        hours: 'Вс 9:00–23:00 · Большой перерыв на обед',
+        url: '', linkLabel: ''
+      },
+      {
+        id: 'd1-9', day: 1, order: 9, time: '14:50–15:05',
+        name: 'Бюджетные кафе (Trattoria Zà Zà / Perché no! и др.)',
+        priority: 'Высокий', isMuseum: false,
+        lat: 43.77650, lng: 11.25365,
+        desc: 'Недорогие места для джелато, пиццы (8–12 €), пасты, супа и тирамису (около 6 €). На карте точка у Trattoria Zà Zà.',
+        hours: 'Вс 11:00–23:00 · Вариант для обеда или ужина',
+        url: '', linkLabel: ''
+      },
+      {
+        id: 'd1-10', day: 1, order: 10, time: '15:15–15:30',
+        name: 'Церковь святых Михаила и Гаэтана',
+        priority: 'Средний', isMuseum: false,
+        lat: 43.77242, lng: 11.25179,
+        desc: 'Пышный барочный храм с белым мрамором и бесплатным входом.',
+        hours: 'Вс 9:00–13:00 и 17:00–20:00 (осмотр фасада на Via de\' Tornabuoni)',
+        url: '', linkLabel: ''
+      },
+      {
+        id: 'd1-11', day: 1, order: 11, time: '15:35–15:55',
+        name: 'Палаццо Строцци',
+        priority: 'Средний', isMuseum: false,
+        lat: 43.77117, lng: 11.25170,
+        desc: 'Дворец-крепость XV века с бесплатным внутренним двориком, туалетом и платными выставками (15–20 €).',
+        hours: 'Вс 10:00–20:00 · Бесплатный дворик',
+        url: '', linkLabel: ''
+      },
+      {
+        id: 'd1-12', day: 1, order: 12, time: '16:05–16:25',
+        name: 'Церковь Всех Святых / Оньиссанти',
+        priority: 'Средний', isMuseum: false,
+        lat: 43.77260, lng: 11.24610,
+        desc: 'Церковь с бесплатным входом, крестом Джотто, фресками и могилой Боттичелли (закрыта по вторникам).',
+        hours: 'Вс 15:00–19:30 · Спокойная, без очередей',
+        url: '', linkLabel: ''
+      },
+      {
+        id: 'd1-13', day: 1, order: 13, time: '16:30–16:50',
+        name: 'Историческая аптека-парфюмерия',
+        priority: 'Высокий', isMuseum: false,
+        lat: 43.77434, lng: 11.24788,
+        desc: 'Старинная аптека с 1221 года, залами эпохи Возрождения, историческими ароматами и бесплатным туалетом.',
+        hours: 'Вс 9:30–20:00 · Бесплатный вход',
+        url: '', linkLabel: ''
+      },
+      {
+        id: 'd1-14', day: 1, order: 14, time: '16:55–17:25',
+        name: 'Базилика Санта-Мария-Новелла',
+        priority: 'Высокий', isMuseum: false,
+        lat: 43.77460, lng: 11.24930,
+        desc: 'Храм рядом с вокзалом с солнечными часами на фасаде, «Троицей» Мазаччо и распятиями (билет 10 €, льготный 8 €).',
+        hours: 'Вс 13:00–17:00 (последний вход около 16:30; потом 12 мин пешком домой)',
+        url: 'https://www.smn.it/en/tickets/', linkLabel: 'Билеты SMN'
+      },
+
+      // DAY 2 — Monday, Jan 18, 2027 (Day Trip out of Florence)
+      {
+        id: 'd2-1', day: 2, order: 1, time: 'Весь день',
+        name: 'Выезд из Флоренции (вокзал Firenze SMN)',
+        priority: 'Выезд', isMuseum: false,
+        lat: 43.77639, lng: 11.24780,
+        desc: '17 минут пешком от площади Синьории до вокзала SMN. Понедельник идеален для выезда: все главные госмузеи Флоренции закрыты.',
+        hours: 'Варианты на поезде: Сиена · Пиза + Лукка · Болонья · Ареццо',
+        url: '', linkLabel: ''
+      },
+
+      // DAY 3 — Tuesday, Jan 19, 2027 (ONLY 1 heavy museum: Uffizi 3.5 hrs, 1 min from hotel!)
+      {
+        id: 'd3-1', day: 3, order: 1, time: '08:30–12:00',
+        name: 'Галерея Уффици и Коридор Вазари',
+        priority: 'Обязательно', isMuseum: true, museumTag: 'Единственный тяжёлый музей · 3,5 ч',
+        lat: 43.76833, lng: 11.25528,
+        desc: 'Главный художественный музей (25–29 €, от 16 € после 16:00); билет в Уффици и Коридор Вазари — 47 €.',
+        hours: 'Вт 8:15–18:30 · В 1 мин от вашего отеля! Первый слот = минимум толп',
+        url: 'https://www.uffizi.it/en/tickets', linkLabel: 'Билеты Уффици'
+      },
+      {
+        id: 'd3-2', day: 3, order: 2, time: '14:15–14:30',
+        name: 'Музей Галилея',
+        priority: 'Средний', isMuseum: false,
+        lat: 43.76768, lng: 11.25583,
+        desc: 'Музей истории науки с телескопами Галилея и экспонатами Медичи (билет 14 €, со скидкой 10 €).',
+        hours: '⚠️ После отдыха в отеле (12:00–14:15) — внешний осмотр, т.к. во вт открыт до 13:00',
+        url: 'https://biglietteria.museogalileo.it/?only=eventi', linkLabel: 'Билеты Галилея'
+      },
+      {
+        id: 'd3-3', day: 3, order: 3, time: '14:40–15:10',
+        name: 'Понте Веккьо',
+        priority: 'Обязательно', isMuseum: false,
+        lat: 43.76799, lng: 11.25319,
+        desc: 'Старейший мост с ювелирными лавками и бюстом Бенвенуто Челлини; замки любви запрещены.',
+        hours: 'Круглосуточно · В 3 мин от пл. Синьории',
+        url: '', linkLabel: ''
+      },
+      {
+        id: 'd3-4', day: 3, order: 4, time: '15:25–15:55',
+        name: 'Палаццо Питти',
+        priority: 'Средний', isMuseum: false,
+        lat: 43.76515, lng: 11.25001,
+        desc: 'Масштабный дворец с несколькими музеями по единому билету за 16 €.',
+        hours: 'Только фасад и площадь (чтобы не ставить 2-й тяжёлый музей после Уффици!)',
+        url: 'https://www.uffizi.it/en/pages/tickets-fares', linkLabel: 'Билеты Питти'
+      },
+      {
+        id: 'd3-5', day: 3, order: 5, time: '16:15–16:35',
+        name: 'Мост Понте алле Грацие',
+        priority: 'Средний', isMuseum: false,
+        lat: 43.76621, lng: 11.25873,
+        desc: 'Восстановленный мост без больших толп с видом на Понте Веккьо и купол Дуомо.',
+        hours: 'Круглосуточно · Тихая набережная Арно',
+        url: '', linkLabel: ''
+      },
+      {
+        id: 'd3-6', day: 3, order: 6, time: '16:50–17:40',
+        name: 'Площадь Микеланджело и сад Роз',
+        priority: 'Обязательно', isMuseum: false,
+        lat: 43.76278, lng: 11.26506,
+        desc: 'Главная бесплатная смотровая площадка с бронзовым «Давидом» и панорамой города; рядом бесплатный сад Роз.',
+        hours: 'Закат ~17:05 (сад Роз зимой до 17:00) · Затем спуск домой на пл. Синьории',
+        url: '', linkLabel: ''
+      },
+
+      // DAY 4 — Wednesday, Jan 20, 2027 (Balanced: Bargello 2h + Vivoli + Santa Croce 1.5h)
+      {
+        id: 'd4-1', day: 4, order: 1, time: '09:00–09:15',
+        name: 'Улица Виа делла Кондотта',
+        priority: 'Средний', isMuseum: false,
+        lat: 43.77029, lng: 11.25629,
+        desc: 'Средневековая улица с каменными фасадами, железными кольцами и старинными винными окошками.',
+        hours: 'Сразу за углом от площади Синьории',
+        url: '', linkLabel: ''
+      },
+      {
+        id: 'd4-2', day: 4, order: 2, time: '09:20–09:35',
+        name: 'Рынок Порчеллино',
+        priority: 'Средний', isMuseum: false,
+        lat: 43.76999, lng: 11.25429,
+        desc: 'Крытый рынок с бронзовым кабанчиком, «Камнем позора» и краником с водой рядом.',
+        hours: 'Пн–Сб 9:00–18:00',
+        url: '', linkLabel: ''
+      },
+      {
+        id: 'd4-3', day: 4, order: 3, time: '09:40–10:00',
+        name: 'Орсанмикеле',
+        priority: 'Средний', isMuseum: false,
+        lat: 43.77071, lng: 11.25505,
+        desc: 'Бывший зерновой рынок и церковь с музеем на верхнем этаже (билет 10 €, молодёжи 2 €, до 18 лет бесплатно).',
+        hours: 'Ср 8:30–18:30 · Открыт',
+        url: '', linkLabel: ''
+      },
+      {
+        id: 'd4-4', day: 4, order: 4, time: '10:05–10:20',
+        name: 'Площадь Сант-Элизабет и Торре делла Пальяцца',
+        priority: 'Средний', isMuseum: false,
+        lat: 43.77180, lng: 11.25610,
+        desc: 'Тихий уголок с самой старой круглой башней города (VI–VII вв.) и бесплатным мини-музеем в подвале.',
+        hours: 'По дороге к собору Дуомо',
+        url: '', linkLabel: ''
+      },
+      {
+        id: 'd4-5', day: 4, order: 5, time: '10:25–11:10',
+        name: 'Собор Санта-Мария-дель-Фьоре / Дуомо',
+        priority: 'Обязательно', isMuseum: false,
+        lat: 43.77306, lng: 11.25694,
+        desc: 'Главный собор с куполом Брунеллески; вход в сам собор бесплатный по расписанию, единый билет на 3 дня — 30 €.',
+        hours: 'Ср открыт (вход в собор с 10:15, в вс был закрыт!)',
+        url: 'https://tickets.duomo.firenze.it/en/store#/en/support/prices', linkLabel: 'Билеты Дуомо'
+      },
+      {
+        id: 'd4-6', day: 4, order: 6, time: '11:20–13:20',
+        name: 'Музей Барджелло',
+        priority: 'Высокий', isMuseum: true, museumTag: 'Музей дня · 2 ч',
+        lat: 43.77040, lng: 11.25801,
+        desc: 'Средневековый дворец-тюрьма со скульптурами Микеланджело и Донателло (билет 12 €).',
+        hours: 'Ср 8:15–18:50 · Спокойнее и легче Уффици, минимум очередей',
+        url: 'https://bargellomusei.it/en/tickets/museo-nazionale-del-bargello/', linkLabel: 'Билеты Барджелло'
+      },
+      {
+        id: 'd4-7', day: 4, order: 7, time: '13:25–14:20',
+        name: 'Кафе Vivoli',
+        priority: 'Средний', isMuseum: false,
+        lat: 43.76998, lng: 11.26025,
+        desc: 'Легендарная джелатерия с 1930 года, известная десертом аффогато (от 6 €) и подачей через окошко.',
+        hours: 'Ср 8:00–21:00 · Большая пауза на десерт и обед',
+        url: '', linkLabel: ''
+      },
+      {
+        id: 'd4-8', day: 4, order: 8, time: '14:30–16:00',
+        name: 'Площадь и базилика Санта-Кроче',
+        priority: 'Высокий', isMuseum: true, museumTag: 'Базилика · 1,5 ч',
+        lat: 43.76845, lng: 11.26274,
+        desc: 'Площадь исторического футбола, дворец с фресками и церковь с могилами известных деятелей (билет 10–11 €).',
+        hours: 'Ср 9:30–17:30 · Спокойный темп, без перегрузки',
+        url: '', linkLabel: ''
+      },
+      {
+        id: 'd4-9', day: 4, order: 9, time: '16:15–16:50',
+        name: 'Библиотека делле Облате',
+        priority: 'Высокий', isMuseum: false,
+        lat: 43.77023, lng: 11.26104,
+        desc: 'Библиотека с бесплатной террасой с видом на купол, кафе, Wi-Fi и бесплатным туалетом.',
+        hours: 'Ср 9:00–23:00 (отдых с видом на купол)',
+        url: '', linkLabel: ''
+      },
+      {
+        id: 'd4-10', day: 4, order: 10, time: '17:00–17:30',
+        name: 'Базилика Сан-Лоренцо',
+        priority: 'Высокий', isMuseum: false,
+        lat: 43.77477, lng: 11.25486,
+        desc: 'Старейшая церковь с гробницами Медичи и потайным подвалом Микеланджело (билет 9 €).',
+        hours: 'Ср 10:00–17:30 (внешний осмотр / финальная точка перед возвращением домой)',
+        url: 'https://sanlorenzofirenze.it/info-visite/', linkLabel: 'Инфо и билеты'
+      }
+    ];
+
+    function loadVisited() {
+      try {
+        const raw = localStorage.getItem('florence_2027_visited');
+        return raw ? new Set(JSON.parse(raw)) : new Set();
+      } catch (e) {
+        return new Set();
+      }
+    }
+    function saveVisited() {
+      try {
+        localStorage.setItem('florence_2027_visited', JSON.stringify(Array.from(state.visited)));
+      } catch (e) {}
+    }
+
+    const state = {
+      day: 'all',
+      showMandatory: true,
+      showHigh: true,
+      showMedium: true,
+      museumsOnly: false,
+      activeStopId: null,
+      basemap: 'street',
+      visited: loadVisited()
+    };
+
+    const map = L.map('map', {
+      zoomControl: true,
+      scrollWheelZoom: true
+    }).setView([43.7705, 11.2562], 15);
+
+    const tileLayers = {
+      street: L.tileLayer('https://services.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+        maxZoom: 19,
+        attribution: 'Tiles &copy; Esri &mdash; World Street Map · Routes &copy; OSM'
+      }),
+      topo: L.tileLayer('https://services.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', {
+        maxZoom: 19,
+        attribution: 'Tiles &copy; Esri &mdash; World Topo Map · Routes &copy; OSM'
+      })
+    };
+    tileLayers.street.addTo(map);
+
+    const routesLayer = L.layerGroup().addTo(map);
+    const markersLayer = L.layerGroup().addTo(map);
+    const markerRefs = {};
+
+    function getFilteredStops() {
+      return STOPS.filter(s => {
+        if (state.day !== 'all' && String(s.day) !== state.day) return false;
+        if (s.priority === 'Выезд') return !state.museumsOnly;
+        if (state.museumsOnly && !s.isMuseum) return false;
+        if (s.priority === 'Обязательно' && !state.showMandatory) return false;
+        if (s.priority === 'Высокий' && !state.showHigh) return false;
+        if (s.priority === 'Средний' && !state.showMedium) return false;
+        return true;
+      });
+    }
+
+    function fmtKm(km) {
+      return km.toFixed(1).replace('.', ',') + ' км';
+    }
+
+    function getLegInfo(stop) {
+      const dayStops = STOPS.filter(s => s.day === stop.day);
+      const idx = dayStops.findIndex(s => s.id === stop.id);
+      const r = STREET_ROUTES[String(stop.day)];
+      if (!r || idx < 0 || idx >= r.legs.length) return null;
+      const leg = r.legs[idx];
+      const mins = Math.max(1, Math.round(leg.dur_s / 60));
+      return `${leg.dist_m} м · ~${mins} мин`;
+    }
+
+    function render(shouldFit = false) {
+      markersLayer.clearLayers();
+      routesLayer.clearLayers();
+      Object.keys(markerRefs).forEach(k => delete markerRefs[k]);
+
+      const filtered = getFilteredStops();
+
+      for (let d = 1; d <= 4; d++) {
+        if (state.day !== 'all' && String(d) !== state.day) continue;
+        const r = STREET_ROUTES[String(d)];
+        if (!r || !r.coords || r.coords.length < 2) continue;
+
+        L.polyline(r.coords, {
+          color: '#ffffff',
+          weight: 6.5,
+          opacity: 0.9,
+          lineCap: 'round',
+          lineJoin: 'round'
+        }).addTo(routesLayer);
+
+        L.polyline(r.coords, {
+          color: DAY_META[d].color,
+          weight: 3.5,
+          opacity: 0.92,
+          dashArray: d === 2 ? '6, 6' : null,
+          lineCap: 'round',
+          lineJoin: 'round'
+        }).addTo(routesLayer);
+      }
+
+      // Always show Home Base marker on Piazza della Signoria
+      const homeIcon = L.divIcon({
+        className: '',
+        html: `<div class="pin-marker" style="width:30px;height:30px;background:#0f172a;color:#fff;border:2.5px solid #fff;font-size:14px;">🏠</div>`,
+        iconSize: [30, 30],
+        iconAnchor: [15, 15],
+        popupAnchor: [0, -16]
+      });
+      L.marker([HOTEL.lat, HOTEL.lng], { icon: homeIcon, zIndexOffset: 900 })
+        .bindPopup(`<div class="space-y-1"><div class="font-bold text-slate-900 text-sm">🏠 Ваше жильё · Площадь Синьории</div><p class="text-xs text-slate-600">Все дни начинаются и заканчиваются здесь. До Уффици — 1 мин, до Понте Веккьо — 3 мин, до Дуомо — 5 мин, до вокзала SMN — 17 мин.</p></div>`)
+        .addTo(markersLayer);
+
+      filtered.forEach(stop => {
+        const pStyle = PRIORITY_STYLE[stop.priority];
+        const isTrip = stop.priority === 'Выезд';
+        const size = isTrip ? 32 : (stop.priority === 'Обязательно' ? 32 : (stop.priority === 'Высокий' ? 27 : 24));
+        const isActive = state.activeStopId === stop.id;
+        const label = isTrip ? '🚆' : stop.order;
+        const icon = L.divIcon({
+          className: '',
+          html: `<div class="pin-marker ${isActive ? 'pin-active' : ''}" style="
+            width:${size}px;
+            height:${size}px;
+            background:${pStyle.bg};
+            color:${pStyle.fg};
+            border:2.5px solid ${pStyle.border};
+          ">${label}</div>`,
+          iconSize: [size, size],
+          iconAnchor: [size / 2, size / 2],
+          popupAnchor: [0, -size / 2]
+        });
+
+        const leg = getLegInfo(stop);
+        const popupHtml = `
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="px-2 py-0.5 rounded-full text-[11px] font-bold" style="background:${pStyle.bg};color:${pStyle.fg};border:1px solid ${pStyle.border};">
+                ${stop.priority}
+              </span>
+              <span class="text-[11px] font-semibold" style="color:${DAY_META[stop.day].color};">
+                Д${stop.day} · ${stop.time}
+              </span>
+            </div>
+            <div class="font-bold text-slate-900 text-sm leading-snug">
+              ${isTrip ? '' : stop.order + '. '}${stop.name}
+              ${stop.museumTag ? `<span class="ml-1 inline-block px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800 text-[10px] font-semibold align-middle">${stop.museumTag}</span>` : ''}
+            </div>
+            <p class="text-xs text-slate-700 leading-relaxed">${stop.desc}</p>
+            <div class="text-[11px] text-slate-600 bg-slate-50 rounded px-2 py-1 border border-slate-100">
+              ${stop.hours}
+            </div>
+            ${leg ? `<div class="text-[11px] text-slate-600 font-medium">Далее пешком: ${leg}</div>` : ''}
+            <div class="flex items-center justify-between gap-2 pt-1">
+              <button type="button" data-open-guide="${stop.id}" class="text-xs font-semibold text-slate-900 bg-slate-100 hover:bg-slate-200 px-2.5 py-1 rounded-lg transition">📖 История и факты</button>
+              ${stop.url ? `<a href="${stop.url}" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-blue-700 hover:underline">${stop.linkLabel} →</a>` : ''}
+            </div>
+          </div>
+        `;
+
+        const m = L.marker([stop.lat, stop.lng], { icon })
+          .bindPopup(popupHtml)
+          .addTo(markersLayer);
+
+        m.on('click', () => {
+          state.activeStopId = stop.id;
+          highlightCard(stop.id);
+        });
+
+        markerRefs[stop.id] = m;
+      });
+
+      renderList(filtered);
+      renderStats(filtered);
+
+      if (shouldFit) {
+        const pts = [[HOTEL.lat, HOTEL.lng], ...filtered.map(s => [s.lat, s.lng])];
+        if (pts.length > 0) {
+          const bounds = L.latLngBounds(pts);
+          map.fitBounds(bounds, { padding: [45, 45], maxZoom: 16 });
+        }
+      }
+    }
+
+    function renderList(filtered) {
+      const listEl = document.getElementById('stopsList');
+      const titleEl = document.getElementById('listTitle');
+      const subEl = document.getElementById('listSubtitle');
+      const countEl = document.getElementById('visibleCount');
+
+      countEl.textContent = filtered.length;
+      if (state.day === 'all') {
+        titleEl.textContent = 'Маршруты от пл. Синьории';
+        subEl.textContent = '17–20 января · без перегрузки музеями';
+      } else {
+        const r = STREET_ROUTES[state.day];
+        titleEl.textContent = DAY_META[Number(state.day)].title;
+        subEl.textContent = `${fmtKm(r.distance_km)} · ~${r.duration_min} мин пешком от/до жилья`;
+      }
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<div class="text-center py-8 text-sm text-slate-500">Нет локаций для выбранного фильтра.</div>`;
+        return;
+      }
+
+      let html = '';
+      let lastDay = null;
+      filtered.forEach(stop => {
+        if (state.day === 'all' && stop.day !== lastDay) {
+          lastDay = stop.day;
+          const r = STREET_ROUTES[String(stop.day)];
+          html += `
+            <div class="pt-2.5 first:pt-0">
+              <div class="flex items-center justify-between gap-2 text-xs font-bold uppercase tracking-wide" style="color:${DAY_META[stop.day].color};">
+                <span class="inline-flex items-center gap-1.5">
+                  <span class="w-2.5 h-2.5 rounded-full" style="background:${DAY_META[stop.day].color};"></span>
+                  ${DAY_META[stop.day].title}
+                </span>
+                <span class="normal-case font-semibold text-[11px] text-slate-600">${fmtKm(r.distance_km)} · ~${r.duration_min} мин</span>
+              </div>
+              <div class="text-[11px] text-slate-500 ml-4 mt-0.5">${DAY_META[stop.day].subtitle}</div>
+            </div>
+          `;
+        }
+        const pStyle = PRIORITY_STYLE[stop.priority];
+        const isTrip = stop.priority === 'Выезд';
+        const activeClass = state.activeStopId === stop.id ? 'active' : '';
+        const isVis = state.visited.has(stop.id);
+        const visClass = isVis ? 'is-visited' : '';
+        const leg = getLegInfo(stop);
+        html += `
+          <div role="button" tabindex="0" data-stop-id="${stop.id}" class="stop-card ${activeClass} ${visClass} cursor-pointer w-full text-left rounded-xl border border-slate-200 p-2.5 hover:border-slate-400 transition bg-white">
+            <div class="flex items-start gap-2.5">
+              <span class="shrink-0 w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold mt-0.5 border"
+                style="background:${pStyle.bg};color:${pStyle.fg};border-color:${pStyle.border};">
+                ${isTrip ? '🚆' : stop.order}
+              </span>
+              <div class="min-w-0 flex-1 space-y-1">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="stop-title-text font-semibold text-xs text-slate-900 leading-snug">${stop.name}</span>
+                  <span class="text-[11px] text-slate-500 shrink-0 font-medium">${stop.time}</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="px-1.5 py-0.5 rounded text-[10px] font-bold" style="background:${pStyle.bg};color:${pStyle.fg};">
+                    ${stop.priority}
+                  </span>
+                  ${stop.museumTag ? `<span class="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800 text-[10px] font-semibold">${stop.museumTag}</span>` : ''}
+                  ${leg ? `<span class="text-[10px] text-slate-400">→ ${leg}</span>` : ''}
+                  <label class="ml-auto inline-flex items-center gap-1 text-[10px] font-medium text-slate-600 cursor-pointer" onclick="event.stopPropagation();">
+                    <input type="checkbox" data-visit-id="${stop.id}" ${isVis ? 'checked' : ''} class="accent-emerald-600" />
+                    Были
+                  </label>
+                </div>
+                <p class="text-[11px] text-slate-600 leading-snug line-clamp-2">${stop.desc}</p>
+                <div class="flex items-center justify-between gap-2 text-[10px] text-slate-500">
+                  <span class="truncate">${stop.hours}</span>
+                  <span class="inline-flex items-center gap-2 shrink-0">
+                    <button type="button" data-open-guide="${stop.id}" class="text-slate-800 bg-slate-100 hover:bg-slate-200 px-1.5 py-0.5 rounded font-semibold transition">📖 Гид</button>
+                    ${stop.url ? `<a href="${stop.url}" target="_blank" rel="noopener noreferrer" class="text-blue-700 font-semibold hover:underline">${stop.linkLabel}</a>` : ''}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      });
+
+      listEl.innerHTML = html;
+
+      listEl.querySelectorAll('.stop-card').forEach(btn => {
+        btn.addEventListener('click', e => {
+          if (e.target.closest('[data-open-guide], a, label, input')) return;
+          const id = btn.getAttribute('data-stop-id');
+          const stop = STOPS.find(s => s.id === id);
+          if (!stop) return;
+          state.activeStopId = id;
+          highlightCard(id);
+          map.flyTo([stop.lat, stop.lng], 17, { duration: 0.5 });
+          if (markerRefs[id]) {
+            setTimeout(() => markerRefs[id].openPopup(), 250);
+          }
+        });
+      });
+    }
+
+    function highlightCard(id) {
+      document.querySelectorAll('.stop-card').forEach(el => {
+        el.classList.toggle('active', el.getAttribute('data-stop-id') === id);
+      });
+    }
+
+    function renderStats(filtered) {
+      const m = filtered.filter(s => s.priority === 'Обязательно').length;
+      const h = filtered.filter(s => s.priority === 'Высокий').length;
+      const med = filtered.filter(s => s.priority === 'Средний').length;
+      let totalKm = 0, totalMin = 0;
+      for (let d = 1; d <= 4; d++) {
+        if (state.day !== 'all' && String(d) !== state.day) continue;
+        totalKm += STREET_ROUTES[String(d)].distance_km;
+        totalMin += STREET_ROUTES[String(d)].duration_min;
+      }
+      document.getElementById('statsBar').textContent =
+        `Точек: ${filtered.length} (${m} обяз. / ${h} выс. / ${med} сред.) · Пешком: ${fmtKm(totalKm)} (~${totalMin} мин)`;
+    }
+
+    function renderSummaryCards() {
+      const container = document.getElementById('daySummaryCards');
+      container.innerHTML = [1, 2, 3, 4].map(d => {
+        const ds = STOPS.filter(s => s.day === d);
+        const mandatory = ds.filter(s => s.priority === 'Обязательно').length;
+        const high = ds.filter(s => s.priority === 'Высокий').length;
+        const med = ds.filter(s => s.priority === 'Средний').length;
+        const r = STREET_ROUTES[String(d)];
+        return `
+          <button type="button" data-card-day="${d}" class="text-left bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm hover:border-slate-400 transition">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold" style="color:${DAY_META[d].color};">${DAY_META[d].title}</span>
+              <span class="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">${fmtKm(r.distance_km)}</span>
+            </div>
+            <p class="text-[11px] text-slate-600 mt-1 leading-snug">${DAY_META[d].subtitle}</p>
+            <div class="mt-2 flex flex-wrap gap-1">
+              ${mandatory ? `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded" style="background:#FF8699;color:#660023;">Обяз.: ${mandatory}</span>` : ''}
+              ${high ? `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded" style="background:#FFB683;color:#4E2500;">Выс.: ${high}</span>` : ''}
+              ${med ? `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded" style="background:#ECD94E;color:#373100;">Сред.: ${med}</span>` : ''}
+              ${d === 2 ? `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200">Выезд</span>` : ''}
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      container.querySelectorAll('[data-card-day]').forEach(btn => {
+        btn.addEventListener('click', () => setDayTab(btn.getAttribute('data-card-day')));
+      });
+    }
+
+    function setDayTab(dayVal) {
+      state.day = dayVal;
+      document.querySelectorAll('#dayTabs button').forEach(b => {
+        const active = b.getAttribute('data-day') === dayVal;
+        b.className = active
+          ? 'tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white transition'
+          : 'tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition';
+      });
+      render(true);
+    }
+
+    document.querySelectorAll('#dayTabs button').forEach(btn => {
+      btn.addEventListener('click', () => setDayTab(btn.getAttribute('data-day')));
+    });
+    document.getElementById('toggleMandatory').addEventListener('change', e => {
+      state.showMandatory = e.target.checked;
+      render(false);
+    });
+    document.getElementById('toggleHigh').addEventListener('change', e => {
+      state.showHigh = e.target.checked;
+      render(false);
+    });
+    document.getElementById('toggleMedium').addEventListener('change', e => {
+      state.showMedium = e.target.checked;
+      render(false);
+    });
+    document.getElementById('toggleMuseumsOnly').addEventListener('change', e => {
+      state.museumsOnly = e.target.checked;
+      render(true);
+    });
+    document.getElementById('openFirstGuideBtn').addEventListener('click', () => {
+      const targetId = state.activeStopId || (getFilteredStops()[0] && getFilteredStops()[0].id) || 'd1-1';
+      openGuideModal(targetId);
+    });
+    document.getElementById('fitBtn').addEventListener('click', () => render(true));
+    document.getElementById('toggleBasemap').addEventListener('click', e => {
+      if (state.basemap === 'street') {
+        map.removeLayer(tileLayers.street);
+        tileLayers.topo.addTo(map);
+        state.basemap = 'topo';
+        e.target.textContent = 'Слой: Топо';
+      } else {
+        map.removeLayer(tileLayers.topo);
+        tileLayers.street.addTo(map);
+        state.basemap = 'street';
+        e.target.textContent = 'Слой: Улицы';
+      }
+    });
+
+    function updateVisitedBadge() {
+      const el = document.getElementById('visitedProgress');
+      if (el) el.textContent = `✓ ${state.visited.size}/${STOPS.length}`;
+    }
+
+    document.getElementById('stopsList').addEventListener('change', e => {
+      const vid = e.target.getAttribute('data-visit-id');
+      if (!vid) return;
+      if (e.target.checked) state.visited.add(vid);
+      else state.visited.delete(vid);
+      saveVisited();
+      updateVisitedBadge();
+      const card = e.target.closest('.stop-card');
+      if (card) card.classList.toggle('is-visited', e.target.checked);
+    });
+
+    function updateNetBadge() {
+      const el = document.getElementById('netBadge');
+      if (!el) return;
+      if (navigator.onLine) {
+        el.textContent = '● Онлайн';
+        el.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200';
+      } else {
+        el.textContent = '● Офлайн';
+        el.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200';
+      }
+    }
+    window.addEventListener('online', updateNetBadge);
+    window.addEventListener('offline', updateNetBadge);
+    updateNetBadge();
+    updateVisitedBadge();
+
+    // PWA Install Prompt handler
+    let deferredInstallPrompt = null;
+    window.addEventListener('beforeinstallprompt', e => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      const btn = document.getElementById('installPwaBtn');
+      if (btn) btn.classList.remove('hidden');
+    });
+    document.getElementById('installPwaBtn').addEventListener('click', async () => {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      document.getElementById('installPwaBtn').classList.add('hidden');
+    });
+
+    // === GPS Tracking Module (ready for HTTPS PWA + graceful preview fallback) ===
+    const gpsState = {
+      watchId: null,
+      active: false,
+      demoTimer: null,
+      demoIdx: 0,
+      lastPos: null,
+      track: loadGpsTrack(),
+      marker: null,
+      accuracyCircle: null,
+      trailLine: null
+    };
+
+    function loadGpsTrack() {
+      try {
+        const raw = localStorage.getItem('florence_2027_gps_track');
+        return raw ? JSON.parse(raw) : [];
+      } catch (e) {
+        return [];
+      }
+    }
+    function saveGpsTrack() {
+      try {
+        localStorage.setItem('florence_2027_gps_track', JSON.stringify(gpsState.track.slice(-500)));
+      } catch (e) {}
+    }
+
+    function haversineMeters(lat1, lng1, lat2, lng2) {
+      const R = 6371000;
+      const toRad = d => d * Math.PI / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLng = toRad(lng2 - lng1);
+      const a = Math.sin(dLat / 2) ** 2 +
+                Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+      return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function fmtMeters(m) {
+      return m < 1000 ? `${Math.round(m)} м` : `${(m / 1000).toFixed(2).replace('.', ',')} км`;
+    }
+
+    function computeTrackMeters() {
+      let total = 0;
+      for (let i = 1; i < gpsState.track.length; i++) {
+        total += haversineMeters(
+          gpsState.track[i - 1][0], gpsState.track[i - 1][1],
+          gpsState.track[i][0], gpsState.track[i][1]
+        );
+      }
+      return total;
+    }
+
+    function updateGpsUi(statusMsg, isError = false) {
+      const bar = document.getElementById('gpsBar');
+      const statusEl = document.getElementById('gpsStatusText');
+      const nearestEl = document.getElementById('gpsNearestText');
+      const clearBtn = document.getElementById('gpsClearBtn');
+      bar.classList.remove('hidden');
+      bar.className = isError
+        ? 'rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 flex flex-wrap items-center justify-between gap-2'
+        : 'rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-900 flex flex-wrap items-center justify-between gap-2';
+      statusEl.textContent = statusMsg;
+
+      if (gpsState.track.length > 1) clearBtn.classList.remove('hidden');
+      else clearBtn.classList.add('hidden');
+
+      if (gpsState.lastPos && !isError) {
+        const candidates = STOPS.filter(st =>
+          (state.day === 'all' || String(st.day) === state.day) && !state.visited.has(st.id)
+        );
+        const pool = candidates.length > 0 ? candidates : STOPS;
+        let best = null;
+        let bestDist = Infinity;
+        pool.forEach(st => {
+          const d = haversineMeters(gpsState.lastPos.lat, gpsState.lastPos.lng, st.lat, st.lng);
+          if (d < bestDist) {
+            bestDist = d;
+            best = st;
+          }
+        });
+        if (best) {
+          nearestEl.textContent = `Ближайшая точка: ${best.name} (${fmtMeters(bestDist)})`;
+        }
+      } else {
+        nearestEl.textContent = '';
+      }
+    }
+
+    function applyGpsPosition(lat, lng, accuracy, labelPrefix = 'GPS активен') {
+      gpsState.lastPos = { lat, lng, accuracy };
+
+      // Append to breadcrumb trail if moved >= 8m
+      const prev = gpsState.track[gpsState.track.length - 1];
+      if (!prev || haversineMeters(prev[0], prev[1], lat, lng) >= 8) {
+        gpsState.track.push([lat, lng]);
+        saveGpsTrack();
+      }
+
+      // Draw/update breadcrumb polyline
+      if (!gpsState.trailLine) {
+        gpsState.trailLine = L.polyline(gpsState.track, {
+          color: '#059669',
+          weight: 3.5,
+          opacity: 0.9,
+          dashArray: '4, 6'
+        }).addTo(map);
+      } else {
+        gpsState.trailLine.setLatLngs(gpsState.track);
+      }
+
+      // Draw/update pulsing user dot
+      const gpsIcon = L.divIcon({
+        className: '',
+        html: `<div class="gps-dot-wrap"><div class="gps-dot-pulse"></div><div class="gps-dot-core"></div></div>`,
+        iconSize: [18, 18],
+        iconAnchor: [9, 9]
+      });
+
+      if (!gpsState.marker) {
+        gpsState.marker = L.marker([lat, lng], { icon: gpsIcon, zIndexOffset: 1200 })
+          .bindPopup(`<div class="text-xs font-semibold text-slate-800">Вы здесь</div>`)
+          .addTo(map);
+      } else {
+        gpsState.marker.setLatLng([lat, lng]);
+      }
+
+      if (!gpsState.accuracyCircle) {
+        gpsState.accuracyCircle = L.circle([lat, lng], {
+          radius: Math.max(8, accuracy || 12),
+          color: '#2563eb',
+          weight: 1,
+          fillColor: '#3b82f6',
+          fillOpacity: 0.14
+        }).addTo(map);
+      } else {
+        gpsState.accuracyCircle.setLatLng([lat, lng]);
+        gpsState.accuracyCircle.setRadius(Math.max(8, accuracy || 12));
+      }
+
+      if (document.getElementById('gpsFollow').checked) {
+        map.panTo([lat, lng], { animate: true, duration: 0.4 });
+      }
+
+      const walked = computeTrackMeters();
+      const accText = accuracy ? ` · точность ±${Math.round(accuracy)} м` : '';
+      const trackText = walked >= 10 ? ` · пройдено ${fmtMeters(walked)}` : '';
+      updateGpsUi(`${labelPrefix}${accText}${trackText}`);
+      checkAutoPlayGeofence(lat, lng);
+    }
+
+
+    // GPS Geofence Auto-Play Audio Guide
+    const AUTO_RADIUS_M = 45;
+    const AUTO_KEY = 'florence_autoplayed_v1';
+    let autoGuideEnabled = false;
+    let wakeLockObj = null;
+    let autoPlayedSet = new Set();
+    try {
+      const raw = JSON.parse(localStorage.getItem(AUTO_KEY) || '[]');
+      if (Array.isArray(raw)) autoPlayedSet = new Set(raw);
+    } catch (_) {}
+
+    function saveAutoPlayed() {
+      try {
+        localStorage.setItem(AUTO_KEY, JSON.stringify([...autoPlayedSet]));
+      } catch (_) {}
+    }
+
+    async function requestWakeLock() {
+      try {
+        if ('wakeLock' in navigator && !wakeLockObj) {
+          wakeLockObj = await navigator.wakeLock.request('screen');
+          wakeLockObj.addEventListener('release', () => { wakeLockObj = null; });
+        }
+      } catch (_) {}
+    }
+
+    function releaseWakeLock() {
+      try {
+        if (wakeLockObj) { wakeLockObj.release(); wakeLockObj = null; }
+      } catch (_) {}
+    }
+
+    function checkAutoPlayGeofence(lat, lng) {
+      if (!autoGuideEnabled || typeof AUDIO_TRACKS === 'undefined') return;
+      const candidates = STOPS.filter(st => (activeDay === 0 || st.day === activeDay) && AUDIO_TRACKS[st.id] && !autoPlayedSet.has(st.id));
+      let best = null;
+      let bestDist = Infinity;
+      for (const st of candidates) {
+        const d = haversineMeters(lat, lng, st.lat, st.lng);
+        if (d <= AUTO_RADIUS_M && d < bestDist) {
+          best = st;
+          bestDist = d;
+        }
+      }
+      if (best) {
+        autoPlayedSet.add(best.id);
+        saveAutoPlayed();
+        openGuideModal(best.id);
+        if (gmAudioEl && AUDIO_TRACKS[best.id]) {
+          gmAudioEl.play().then(() => {
+            if (gmAudioPlay) gmAudioPlay.textContent = '❚❚';
+            if (gmAudioStatus) gmAudioStatus.textContent = `Автозапуск по GPS (${Math.round(bestDist)} м)`;
+          }).catch(() => {
+            if (gmAudioStatus) gmAudioStatus.textContent = `Вы рядом (${Math.round(bestDist)} м) — нажмите ▶`;
+          });
+        }
+      }
+    }
+
+    const gpsAutoBtn = document.getElementById('gpsAutoBtn');
+    if (gpsAutoBtn) {
+      gpsAutoBtn.addEventListener('click', () => {
+        autoGuideEnabled = !autoGuideEnabled;
+        if (autoGuideEnabled) {
+          gpsAutoBtn.textContent = '🎧 Автогид: Вкл (45 м)';
+          gpsAutoBtn.className = 'px-2.5 py-1.5 rounded-lg border border-amber-500 bg-amber-400 text-slate-950 font-semibold transition shadow-sm';
+          requestWakeLock();
+          // Unlock audio gesture on mobile browsers
+          if (gmAudioEl && gmAudioEl.paused) {
+            try { gmAudioEl.load(); } catch (_) {}
+          }
+          if (gpsState.lastPos) {
+            checkAutoPlayGeofence(gpsState.lastPos.lat, gpsState.lastPos.lng);
+          }
+        } else {
+          gpsAutoBtn.textContent = '🎧 Автогид: Выкл';
+          gpsAutoBtn.className = 'px-2.5 py-1.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 font-medium transition';
+          releaseWakeLock();
+        }
+      });
+    }
+
+    function stopGps() {
+      if (gpsState.watchId !== null && navigator.geolocation) {
+        navigator.geolocation.clearWatch(gpsState.watchId);
+        gpsState.watchId = null;
+      }
+      if (gpsState.demoTimer !== null) {
+        clearInterval(gpsState.demoTimer);
+        gpsState.demoTimer = null;
+      }
+      gpsState.active = false;
+      const btn = document.getElementById('gpsBtn');
+      btn.textContent = '📍 GPS: Выкл';
+      btn.className = 'px-2.5 py-1.5 rounded-lg border border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100 font-semibold transition';
+      document.getElementById('gpsDemoBtn').textContent = '▶ Тест GPS';
+    }
+
+    function startRealGps() {
+      stopGps();
+      if (!('geolocation' in navigator)) {
+        updateGpsUi('Браузер не поддерживает геолокацию. Нажмите «▶ Тест GPS» для проверки трека.', true);
+        return;
+      }
+      gpsState.active = true;
+      const btn = document.getElementById('gpsBtn');
+      btn.textContent = '📍 GPS: Вкл';
+      btn.className = 'px-2.5 py-1.5 rounded-lg border border-blue-700 bg-blue-600 text-white hover:bg-blue-700 font-semibold transition';
+      updateGpsUi('Поиск сигнала GPS… (на телефоне нужен HTTPS и разрешение на геопозицию)');
+
+      gpsState.watchId = navigator.geolocation.watchPosition(
+        pos => {
+          applyGpsPosition(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy, 'GPS активен');
+        },
+        err => {
+          const msgMap = {
+            1: 'Доступ к GPS запрещён (разрешите геопозицию в браузере или используйте HTTPS при публикации PWA).',
+            2: 'Позиция GPS временно недоступна.',
+            3: 'Тайм-аут поиска GPS. Попробуйте выйти на открытое место.'
+          };
+          updateGpsUi((msgMap[err.code] || 'Ошибка GPS.') + ' Можно нажать «▶ Тест GPS» для проверки.', true);
+          stopGps();
+        },
+        { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
+      );
+    }
+
+    function startDemoGps() {
+      if (gpsState.demoTimer !== null) {
+        stopGps();
+        updateGpsUi('Тестовая прогулка остановлена.');
+        return;
+      }
+      stopGps();
+      const targetDay = state.day === 'all' ? '1' : state.day;
+      const r = STREET_ROUTES[targetDay];
+      if (!r || !r.coords || r.coords.length === 0) return;
+
+      gpsState.demoIdx = 0;
+      document.getElementById('gpsDemoBtn').textContent = '⏹ Стоп тест';
+      const step = () => {
+        const pt = r.coords[gpsState.demoIdx];
+        applyGpsPosition(pt[0], pt[1], 10, `Тест GPS (Д${targetDay})`);
+        gpsState.demoIdx = (gpsState.demoIdx + 1) % r.coords.length;
+      };
+      step();
+      gpsState.demoTimer = setInterval(step, 900);
+    }
+
+    document.getElementById('gpsBtn').addEventListener('click', () => {
+      if (gpsState.watchId !== null) {
+        stopGps();
+        updateGpsUi('GPS остановлен.');
+      } else {
+        startRealGps();
+      }
+    });
+    document.getElementById('gpsDemoBtn').addEventListener('click', startDemoGps);
+    document.getElementById('gpsClearBtn').addEventListener('click', () => {
+      autoPlayedSet.clear(); saveAutoPlayed();
+      gpsState.track = [];
+      saveGpsTrack();
+      if (gpsState.trailLine) {
+        gpsState.trailLine.setLatLngs([]);
+      }
+      updateGpsUi('Пройденный трек очищен.');
+    });
+
+    // Restore saved breadcrumb trail on reload
+    if (gpsState.track.length > 1) {
+      gpsState.trailLine = L.polyline(gpsState.track, {
+        color: '#059669',
+        weight: 3.5,
+        opacity: 0.9,
+        dashArray: '4, 6'
+      }).addTo(map);
+      document.getElementById('gpsClearBtn').classList.remove('hidden');
+    }
+
+    // === Rich Guide Modal Controller ===
+    let currentGuideId = null;
+    const guideModal = document.getElementById('guideModal');
+
+
+    // Audio guide controller
+    const gmAudioWrap = document.getElementById('gmAudioWrap');
+    const gmAudioEl = document.getElementById('gmAudioEl');
+    const gmAudioPlay = document.getElementById('gmAudioPlay');
+    const gmAudioSpeed = document.getElementById('gmAudioSpeed');
+    const gmAudioSeek = document.getElementById('gmAudioSeek');
+    const gmAudioCur = document.getElementById('gmAudioCur');
+    const gmAudioDur = document.getElementById('gmAudioDur');
+    const gmAudioStatus = document.getElementById('gmAudioStatus');
+    const SPEEDS = [1, 1.25, 1.5];
+    let speedIdx = 0;
+
+    function fmtAudioTime(sec) {
+      if (!isFinite(sec) || sec < 0) return '0:00';
+      const m = Math.floor(sec / 60);
+      const r = Math.floor(sec % 60);
+      return `${m}:${String(r).padStart(2, '0')}`;
+    }
+
+    function stopGuideAudio() {
+      if (!gmAudioEl) return;
+      gmAudioEl.pause();
+      if (gmAudioPlay) gmAudioPlay.textContent = '▶';
+    }
+
+    if (gmAudioPlay && gmAudioEl) {
+      gmAudioPlay.addEventListener('click', () => {
+        if (gmAudioEl.paused) {
+          gmAudioEl.play().then(() => {
+            gmAudioPlay.textContent = '❚❚';
+            gmAudioStatus.textContent = 'Воспроизведение...';
+          }).catch(() => {
+            gmAudioStatus.textContent = 'MP3 доступен в архиве PWA (папка audio/)';
+          });
+        } else {
+          gmAudioEl.pause();
+          gmAudioPlay.textContent = '▶';
+          gmAudioStatus.textContent = 'Пауза';
+        }
+      });
+      gmAudioSpeed.addEventListener('click', () => {
+        speedIdx = (speedIdx + 1) % SPEEDS.length;
+        gmAudioEl.playbackRate = SPEEDS[speedIdx];
+        gmAudioSpeed.textContent = `${SPEEDS[speedIdx]}×`;
+      });
+      gmAudioEl.addEventListener('loadedmetadata', () => {
+        gmAudioDur.textContent = fmtAudioTime(gmAudioEl.duration);
+        gmAudioSeek.max = gmAudioEl.duration || 100;
+      });
+      gmAudioEl.addEventListener('timeupdate', () => {
+        gmAudioCur.textContent = fmtAudioTime(gmAudioEl.currentTime);
+        if (!isNaN(gmAudioEl.duration) && gmAudioEl.duration > 0) {
+          gmAudioSeek.value = gmAudioEl.currentTime;
+        }
+      });
+      gmAudioEl.addEventListener('ended', () => {
+        gmAudioPlay.textContent = '▶';
+        gmAudioStatus.textContent = 'Лекция завершена';
+      });
+      gmAudioEl.addEventListener('error', () => {
+        gmAudioPlay.textContent = '▶';
+        gmAudioStatus.textContent = 'Для офлайн-звука откройте версию из архива PWA';
+      });
+      gmAudioSeek.addEventListener('input', () => {
+        if (!isNaN(gmAudioEl.duration)) gmAudioEl.currentTime = Number(gmAudioSeek.value);
+      });
+    }
+
+    function openGuideModal(stopId) {
+      const stop = STOPS.find(st => st.id === stopId);
+      const guide = GUIDE_CONTENT[stopId];
+      if (!stop || !guide) return;
+      currentGuideId = stopId;
+      const pStyle = PRIORITY_STYLE[stop.priority];
+      const badges = [
+        `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold border" style="background:${pStyle.bg};color:${pStyle.fg};border-color:${pStyle.border};">${stop.priority}</span>`,
+        stop.museumTag ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-100 text-indigo-800">${stop.museumTag}</span>` : ''
+      ].join('');
+      document.getElementById('gmBadges').innerHTML = badges;
+      document.getElementById('gmTitle').textContent = (stop.priority === 'Выезд' ? '' : stop.order + '. ') + stop.name;
+      document.getElementById('gmTime').textContent = `${DAY_META[stop.day].title} · ${stop.time}`;
+      document.getElementById('gmShort').textContent = stop.desc;
+      if (gmAudioWrap && gmAudioEl) {
+        stopGuideAudio();
+        const src = AUDIO_TRACKS[stopId];
+        if (src) {
+          gmAudioWrap.classList.remove('hidden');
+          if (gmAudioEl.getAttribute('src') !== src) {
+            gmAudioEl.setAttribute('src', src);
+            gmAudioEl.load();
+          }
+          gmAudioEl.playbackRate = SPEEDS[speedIdx];
+          gmAudioSeek.value = 0;
+          gmAudioCur.textContent = '0:00';
+          gmAudioDur.textContent = '0:00';
+          gmAudioStatus.textContent = 'Нажмите ▶ для прослушивания';
+        } else {
+          gmAudioWrap.classList.add('hidden');
+        }
+      }
+      const archWrap = document.getElementById('gmArchWrap');
+      const archEl = document.getElementById('gmArch');
+      if (archWrap && archEl) {
+        if (guide.arch) {
+          archEl.textContent = guide.arch;
+          archWrap.classList.remove('hidden');
+        } else {
+          archWrap.classList.add('hidden');
+        }
+      }
+      const histEl = document.getElementById('gmHistory');
+      histEl.innerHTML = guide.history.split('\n\n').map(p => `<p class="mb-2.5 last:mb-0">${p}</p>`).join('');
+      document.getElementById('gmFacts').innerHTML = guide.facts.map(f => `<li>${f}</li>`).join('');
+      document.getElementById('gmTip').textContent = guide.tip;
+      document.getElementById('gmHours').textContent = `Режим и заметка: ${stop.hours}`;
+      document.getElementById('gmVisitedToggle').checked = state.visited.has(stopId);
+
+      const ticketEl = document.getElementById('gmTicketLink');
+      if (stop.url) {
+        ticketEl.href = stop.url;
+        ticketEl.textContent = `${stop.linkLabel} →`;
+        ticketEl.classList.remove('hidden');
+      } else {
+        ticketEl.classList.add('hidden');
+      }
+
+      guideModal.classList.remove('hidden');
+    }
+
+    function closeGuideModal() {
+      stopGuideAudio();
+      guideModal.classList.add('hidden');
+      currentGuideId = null;
+    }
+
+    document.getElementById('gmCloseBtn').addEventListener('click', closeGuideModal);
+    guideModal.addEventListener('click', e => {
+      if (e.target === guideModal) closeGuideModal();
+    });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && !guideModal.classList.contains('hidden')) closeGuideModal();
+    });
+    document.getElementById('gmVisitedToggle').addEventListener('change', e => {
+      if (!currentGuideId) return;
+      if (e.target.checked) state.visited.add(currentGuideId);
+      else state.visited.delete(currentGuideId);
+      saveVisited();
+      updateVisitedBadge();
+      render(false);
+    });
+    document.getElementById('gmFocusBtn').addEventListener('click', () => {
+      if (!currentGuideId) return;
+      const stop = STOPS.find(st => st.id === currentGuideId);
+      closeGuideModal();
+      if (!stop) return;
+      state.activeStopId = stop.id;
+      highlightCard(stop.id);
+      map.flyTo([stop.lat, stop.lng], 17, { duration: 0.5 });
+      if (markerRefs[stop.id]) setTimeout(() => markerRefs[stop.id].openPopup(), 250);
+    });
+
+    // Event delegation for both sidebar cards and Leaflet map popups
+    document.body.addEventListener('click', e => {
+      const trigger = e.target.closest('[data-open-guide]');
+      if (!trigger) return;
+      e.stopPropagation();
+      e.preventDefault();
+      openGuideModal(trigger.getAttribute('data-open-guide'));
+    });
+
+    renderSummaryCards();
+    render(true);
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+
+</body>
+</html>
