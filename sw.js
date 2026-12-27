@@ -1,5 +1,5 @@
-const APP_CACHE = 'florence-pwa-shell-v10';
-const TILE_CACHE = 'florence-pwa-tiles-v10';
+const APP_CACHE = 'florence-pwa-shell-v11';
+const TILE_CACHE = 'florence-pwa-tiles-v11';
 const MAX_TILES = 350;
 
 const APP_SHELL = [

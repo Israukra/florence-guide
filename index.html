@@ -210,6 +210,15 @@
         <button id="gpsAutoBtn" type="button" class="px-2.5 py-1.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 font-medium transition" title="Автовключение аудиолекции при подходе к точке ближе 45 м">
           🎧 Автогид: Выкл
         </button>
+        <button id="amenitiesBtn" type="button" class="px-2.5 py-1.5 rounded-lg border border-cyan-300 bg-cyan-50 text-cyan-900 hover:bg-cyan-100 font-medium transition" title="Показать на карте бесплатную воду, туалеты и кофе">
+          💧 Вода/WC/Кофе
+        </button>
+        <button id="ticketsBtn" type="button" class="px-2.5 py-1.5 rounded-lg border border-rose-300 bg-rose-50 text-rose-900 hover:bg-rose-100 font-medium transition" title="Чеклист билетов, слотов и броней">
+          🎟 Билеты
+        </button>
+        <button id="offlineBtn" type="button" class="px-2.5 py-1.5 rounded-lg border border-violet-300 bg-violet-50 text-violet-900 hover:bg-violet-100 font-medium transition" title="Скачать все 31 MP3-лекции в кэш для работы без интернета">
+          📥 Скачать офлайн
+        </button>
         <button id="gpsClearBtn" type="button" class="hidden px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-600 hover:bg-slate-50 font-medium transition" title="Очистить пройденный трек">
           Сброс трека
         </button>
@@ -317,9 +326,39 @@
           Уже посетили
         </label>
         <div class="flex items-center gap-2">
+          <a id="gmMapsBtn" href="#" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold transition">🗺 Google Maps</a>
           <a id="gmTicketLink" href="#" target="_blank" rel="noopener noreferrer" class="hidden px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 transition">Билеты →</a>
           <button id="gmFocusBtn" type="button" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-800 text-xs font-semibold hover:bg-slate-100 transition">На карте</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+    <!-- Offline Download Banner -->
+  <div id="offlineBanner" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-[1500] bg-slate-900 text-white rounded-2xl shadow-2xl border border-slate-700 px-4 py-3 w-[calc(100%-2rem)] max-w-md">
+    <div class="flex items-center justify-between gap-2 mb-1.5">
+      <span id="offlineTitle" class="text-xs font-bold text-violet-300">📥 Загрузка аудиогида для офлайна...</span>
+      <button id="offlineCloseBtn" type="button" class="text-slate-400 hover:text-white text-sm leading-none px-1">✕</button>
+    </div>
+    <div class="w-full h-2 bg-slate-700 rounded-full overflow-hidden mb-1">
+      <div id="offlineBar" class="h-full bg-violet-400 transition-all duration-200" style="width:0%"></div>
+    </div>
+    <div id="offlineStatus" class="text-[11px] text-slate-300">Подготовка...</div>
+  </div>
+
+  <!-- Tickets & Bookings Modal -->
+  <div id="ticketsModal" class="hidden fixed inset-0 z-[1400] bg-slate-900/60 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-xl sm:rounded-2xl rounded-t-2xl shadow-2xl max-h-[88vh] flex flex-col overflow-hidden border border-slate-200">
+      <div class="px-4 py-3.5 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-3">
+        <div>
+          <h3 class="text-sm sm:text-base font-bold text-slate-900">🎟 Билеты, слоты и брони</h3>
+          <p class="text-[11px] text-slate-500">Сохраняется локально на вашем телефоне</p>
+        </div>
+        <button id="tmCloseBtn" type="button" class="w-8 h-8 rounded-full hover:bg-slate-200 text-slate-600 flex items-center justify-center text-lg leading-none" aria-label="Закрыть">✕</button>
+      </div>
+      <div id="ticketsList" class="p-4 overflow-y-auto space-y-3 text-xs"></div>
+      <div class="px-4 py-2.5 border-t border-slate-200 bg-amber-50/70 text-[11px] text-amber-900">
+        <strong>Дресс-код:</strong> в соборе <strong>Дуомо</strong> и базилике <strong>Санта-Кроче</strong> должны быть прикрыты плечи и колени. На <strong>Понте Веккьо</strong> и в <strong>Уффици</strong> — лучше без больших рюкзаков.
       </div>
     </div>
   </div>
@@ -810,6 +849,7 @@
             ${leg ? `<div class="text-[11px] text-slate-600 font-medium">Далее пешком: ${leg}</div>` : ''}
             <div class="flex items-center justify-between gap-2 pt-1">
               <button type="button" data-open-guide="${stop.id}" class="text-xs font-semibold text-slate-900 bg-slate-100 hover:bg-slate-200 px-2.5 py-1 rounded-lg transition">📖 История и факты</button>
+              <a href="https://www.google.com/maps/dir/?api=1&destination=${stop.lat},${stop.lng}&travelmode=walking" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-emerald-700 hover:underline">🗺 Маршрут</a>
               ${stop.url ? `<a href="${stop.url}" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-blue-700 hover:underline">${stop.linkLabel} →</a>` : ''}
             </div>
           </div>
@@ -1548,6 +1588,10 @@
         ticketEl.classList.add('hidden');
       }
 
+      const gmMapsBtn = document.getElementById('gmMapsBtn');
+      if (gmMapsBtn) {
+        gmMapsBtn.href = `https://www.google.com/maps/dir/?api=1&destination=${stop.lat},${stop.lng}&travelmode=walking`;
+      }
       guideModal.classList.remove('hidden');
     }
 
@@ -1594,6 +1638,193 @@
 
     renderSummaryCards();
     render(true);
+  
+    // === 1. Amenities Layer (Free Water, Restrooms, Coffee) ===
+    const AMENITIES = [
+      { lat: 43.76890, lng: 11.25640, icon: '💧', bg: '#06b6d4', title: 'Fontanello (бесплатная вода)', note: 'Стена Палаццо Веккьо / via della Ninna · обычная и газированная' },
+      { lat: 43.77667, lng: 11.25333, icon: '🚻', bg: '#0284c7', title: 'Туалет · Mercato Centrale (2 этаж)', note: 'Бесплатный, чистый, работает до позднего вечера' },
+      { lat: 43.77639, lng: 11.24780, icon: '🚻', bg: '#0284c7', title: 'Туалет · Вокзал Firenze SMN', note: 'Платный (~1 €), удобен перед выездом в День 2' },
+      { lat: 43.76833, lng: 11.25528, icon: '🚻', bg: '#0284c7', title: 'Туалет · Галерея Уффици', note: 'Для посетителей по билету (внутри музея)' },
+      { lat: 43.77040, lng: 11.25801, icon: '🚻', bg: '#0284c7', title: 'Туалет · Музей Барджелло', note: 'Для посетителей по билету (внутри музея)' },
+      { lat: 43.76845, lng: 11.26274, icon: '🚻', bg: '#0284c7', title: 'Туалет · Санта-Кроче', note: 'Для посетителей по билету (внутри комплекса)' },
+      { lat: 43.77147, lng: 11.25416, icon: '☕', bg: '#b45309', title: 'Caffè Gilli (площадь Республики)', note: 'Эспрессо у бара ~2 € · шикарный интерьер XIX в.' },
+      { lat: 43.77650, lng: 11.25365, icon: '🍝', bg: '#b45309', title: 'Trattoria Zà Zà / у рынка', note: 'Хороший обед до 12:30 или после 14:30' },
+      { lat: 43.76998, lng: 11.26025, icon: '🍨', bg: '#b45309', title: 'Vivoli (аффогато и джелато)', note: '3 мин от Барджелло · перерыв между музеями' },
+      { lat: 43.77023, lng: 11.26104, icon: '☕', bg: '#b45309', title: 'Кафе Библиотеки делле Облате', note: '2 этаж, вход бесплатный, вид на купол Дуомо!' }
+    ];
+    let amenitiesVisible = false;
+    const amenitiesLayer = L.layerGroup();
+    AMENITIES.forEach(a => {
+      const icon = L.divIcon({
+        className: '',
+        html: `<div style="width:26px;height:26px;border-radius:999px;background:${a.bg};border:2px solid #fff;box-shadow:0 2px 6px rgba(15,23,42,.35);display:flex;align-items:center;justify-content:center;font-size:13px;">${a.icon}</div>`,
+        iconSize: [26, 26],
+        iconAnchor: [13, 13]
+      });
+      const gmUrl = `https://www.google.com/maps/dir/?api=1&destination=${a.lat},${a.lng}&travelmode=walking`;
+      L.marker([a.lat, a.lng], { icon, zIndexOffset: 600 })
+        .bindPopup(`<div class="text-xs space-y-1"><div class="font-bold text-slate-900">${a.icon} ${a.title}</div><div class="text-slate-600">${a.note}</div><a href="${gmUrl}" target="_blank" rel="noopener noreferrer" class="inline-block font-semibold text-emerald-700 hover:underline pt-0.5">🗺 Открыть в Google Maps →</a></div>`)
+        .addTo(amenitiesLayer);
+    });
+
+    const amenitiesBtn = document.getElementById('amenitiesBtn');
+    if (amenitiesBtn) {
+      amenitiesBtn.addEventListener('click', () => {
+        amenitiesVisible = !amenitiesVisible;
+        if (amenitiesVisible) {
+          amenitiesLayer.addTo(map);
+          amenitiesBtn.className = 'px-2.5 py-1.5 rounded-lg border border-cyan-600 bg-cyan-600 text-white font-semibold transition shadow-sm';
+        } else {
+          map.removeLayer(amenitiesLayer);
+          amenitiesBtn.className = 'px-2.5 py-1.5 rounded-lg border border-cyan-300 bg-cyan-50 text-cyan-900 hover:bg-cyan-100 font-medium transition';
+        }
+      });
+    }
+
+    // === 2. Tickets & Bookings Checklist ===
+    const TICKET_ITEMS = [
+      { id: 'uffizi', name: 'Галерея Уффици', day: 'Вт, 19 янв · 08:30', price: '25–29 € (с Коридором Вазари 47 €)', url: 'https://www.uffizi.it/en/tickets', note: 'Обязательно заранее, ранний слот!' },
+      { id: 'bargello', name: 'Музей Барджелло', day: 'Ср, 20 янв · 11:20', price: '12 €', url: 'https://bargellomusei.it/en/tickets/museo-nazionale-del-bargello/', note: 'Бронь желательна, очередей обычно мало' },
+      { id: 'santacroce', name: 'Базилика Санта-Кроче', day: 'Ср, 20 янв · 14:30', price: '10–11 €', url: 'https://www.santacroceopera.it/en/organise-your-visit/', note: 'Дресс-код: прикрытые плечи и колени' },
+      { id: 'medici', name: 'Палаццо Медичи-Риккарди', day: 'Вс, 17 янв · 12:00', price: '10 €', url: 'https://www.palazzomediciriccardi.it/en/timetable-and-tickets/', note: 'Выходной в среду — мы идём в воскресенье!' },
+      { id: 'duomo', name: 'Собор Дуомо (вход в собор)', day: 'Ср, 20 янв · 10:25', price: 'Бесплатно (единый пропуск 30 €)', url: 'https://tickets.duomo.firenze.it/en/store#/en/support/prices', note: 'В воскресенье закрыт; строгий дресс-код' }
+    ];
+    const TICKETS_KEY = 'florence_tickets_v1';
+    let ticketsState = {};
+    try { ticketsState = JSON.parse(localStorage.getItem(TICKETS_KEY) || '{}') || {}; } catch (_) {}
+    function saveTickets() {
+      try { localStorage.setItem(TICKETS_KEY, JSON.stringify(ticketsState)); } catch (_) {}
+    }
+
+    const ticketsModal = document.getElementById('ticketsModal');
+    const ticketsList = document.getElementById('ticketsList');
+    function renderTickets() {
+      if (!ticketsList) return;
+      ticketsList.innerHTML = TICKET_ITEMS.map(it => {
+        const st = ticketsState[it.id] || { bought: false, slot: '', code: '' };
+        return `
+          <div class="rounded-xl border ${st.bought ? 'border-emerald-300 bg-emerald-50/50' : 'border-slate-200 bg-white'} p-3 space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <label class="inline-flex items-start gap-2 cursor-pointer select-none">
+                <input type="checkbox" data-tk-bought="${it.id}" ${st.bought ? 'checked' : ''} class="mt-0.5 accent-emerald-600 w-4 h-4" />
+                <span>
+                  <span class="font-bold text-slate-900 ${st.bought ? 'line-through opacity-75' : ''}">${it.name}</span>
+                  <span class="block text-[11px] text-slate-500">${it.day} · ${it.price}</span>
+                </span>
+              </label>
+              <a href="${it.url}" target="_blank" rel="noopener noreferrer" class="shrink-0 text-[11px] font-semibold text-blue-700 hover:underline">Сайт →</a>
+            </div>
+            <div class="text-[11px] text-slate-600">${it.note}</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <input type="text" data-tk-slot="${it.id}" value="${(st.slot || '').replace(/"/g, '&quot;')}" placeholder="Слот (напр. 08:30)" class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:border-slate-400 bg-white" />
+              <input type="text" data-tk-code="${it.id}" value="${(st.code || '').replace(/"/g, '&quot;')}" placeholder="Номер брони / заметка" class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:border-slate-400 bg-white" />
+            </div>
+          </div>`;
+      }).join('');
+      ticketsList.querySelectorAll('[data-tk-bought]').forEach(el => {
+        el.addEventListener('change', () => {
+          const id = el.getAttribute('data-tk-bought');
+          ticketsState[id] = { ...(ticketsState[id] || {}), bought: el.checked };
+          saveTickets();
+          renderTickets();
+        });
+      });
+      ticketsList.querySelectorAll('[data-tk-slot]').forEach(el => {
+        el.addEventListener('input', () => {
+          const id = el.getAttribute('data-tk-slot');
+          ticketsState[id] = { ...(ticketsState[id] || {}), slot: el.value };
+          saveTickets();
+        });
+      });
+      ticketsList.querySelectorAll('[data-tk-code]').forEach(el => {
+        el.addEventListener('input', () => {
+          const id = el.getAttribute('data-tk-code');
+          ticketsState[id] = { ...(ticketsState[id] || {}), code: el.value };
+          saveTickets();
+        });
+      });
+    }
+
+    const ticketsBtn = document.getElementById('ticketsBtn');
+    const tmCloseBtn = document.getElementById('tmCloseBtn');
+    if (ticketsBtn && ticketsModal) {
+      ticketsBtn.addEventListener('click', () => {
+        renderTickets();
+        ticketsModal.classList.remove('hidden');
+      });
+    }
+    if (tmCloseBtn && ticketsModal) {
+      tmCloseBtn.addEventListener('click', () => ticketsModal.classList.add('hidden'));
+      ticketsModal.addEventListener('click', e => {
+        if (e.target === ticketsModal) ticketsModal.classList.add('hidden');
+      });
+    }
+
+    // === 3. One-Click Offline Audio Preloader ===
+    const offlineBtn = document.getElementById('offlineBtn');
+    const offlineBanner = document.getElementById('offlineBanner');
+    const offlineTitle = document.getElementById('offlineTitle');
+    const offlineBar = document.getElementById('offlineBar');
+    const offlineStatus = document.getElementById('offlineStatus');
+    const offlineCloseBtn = document.getElementById('offlineCloseBtn');
+    const OFFLINE_CACHE_NAME = 'florence-pwa-shell-v11';
+
+    if (offlineCloseBtn && offlineBanner) {
+      offlineCloseBtn.addEventListener('click', () => offlineBanner.classList.add('hidden'));
+    }
+
+    if (offlineBtn && offlineBanner) {
+      offlineBtn.addEventListener('click', async () => {
+        const urls = Object.values(AUDIO_TRACKS || {});
+        if (!('caches' in window)) {
+          offlineBanner.classList.remove('hidden');
+          offlineTitle.textContent = '⚠ Офлайн-кэш недоступен';
+          offlineStatus.textContent = 'Откройте PWA по HTTPS (GitHub Pages) в Chrome/Safari.';
+          offlineBar.style.width = '100%';
+          return;
+        }
+        offlineBtn.disabled = true;
+        offlineBanner.classList.remove('hidden');
+        offlineTitle.textContent = '📥 Загрузка аудиогида для офлайна...';
+        offlineBar.style.width = '0%';
+        let ok = 0;
+        let fail = 0;
+        const cache = await caches.open(OFFLINE_CACHE_NAME);
+        for (let i = 0; i < urls.length; i++) {
+          const u = urls[i];
+          try {
+            const existing = await cache.match(u);
+            if (existing) {
+              ok++;
+            } else {
+              const res = await fetch(u);
+              if (res && res.ok) {
+                await cache.put(u, res.clone());
+                ok++;
+              } else {
+                fail++;
+              }
+            }
+          } catch (_) {
+            fail++;
+          }
+          const pct = Math.round(((i + 1) / urls.length) * 100);
+          offlineBar.style.width = `${pct}%`;
+          offlineStatus.textContent = `Файлов в кэше: ${ok} из ${urls.length}` + (fail ? ` (недоступно: ${fail})` : '');
+        }
+        if (ok === urls.length) {
+          offlineTitle.textContent = '✅ Все 31 аудиолекции сохранены!';
+          offlineStatus.textContent = 'Аудиогид готов к прогулке без интернета.';
+          offlineBtn.textContent = '✅ Офлайн (31/31)';
+          offlineBtn.className = 'px-2.5 py-1.5 rounded-lg border border-emerald-400 bg-emerald-50 text-emerald-800 font-semibold transition';
+        } else {
+          offlineTitle.textContent = '⚠ Загрузка завершена частично';
+          offlineStatus.textContent = `Сохранено ${ok}/${urls.length}. В предпросмотре Canvas локальные MP3 недоступны — запустите с GitHub Pages.`;
+        }
+        offlineBtn.disabled = false;
+      });
+    }
+
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('./sw.js').catch(() => {});
